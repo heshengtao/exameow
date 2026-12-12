@@ -62,7 +62,7 @@ Exameow parses study materials in **10+ file formats** — PDF, DOCX, XLSX, PPTX
 - **5 Question Types** — Single choice, multiple choice, true/false, fill-in-the-blank, short answer, with per-type count control
 - **Fine-Tuned Control** — Difficulty (easy/medium/hard), output language, and topic/chapter filtering
 - **Smart Batching** — Large documents are automatically split and generated in batches with deduplication
-- **Any OpenAI-Compatible API** — OpenAI, DeepSeek, Qwen, GLM, etc.; or use the built-in free Cloudflare AI on the demo site
+- **Any OpenAI-Compatible API** — OpenAI, DeepSeek, Qwen, GLM, OpenCode (Zen/Go), etc.; or use the built-in free Cloudflare AI on the demo site
 - **Export** — XLSX (embeds question images on desktop, mobile and self-hosted Docker), CSV (text only), and Word papers. The Cloudflare build is text-only.
 
 ### 📚 Practice Modes — Study Smarter, Not Harder
@@ -285,6 +285,8 @@ Yes. The desktop and mobile apps work fully offline. Question banks, practice re
 ### What AI models does Exameow support?
 
 Any OpenAI-compatible API works: OpenAI (GPT-4o, GPT-4, GPT-3.5), DeepSeek, Qwen, GLM, and self-hosted models via Ollama or similar. You can also use the built-in free Cloudflare AI on the demo site.
+
+OpenCode is supported as a first-class provider: open **Settings → API provider → OpenCode** and pick **OpenCode Zen** (pay-as-you-go) or **OpenCode Go** (subscription). The API address is filled in automatically and locked, so the key cannot be sent to another host by accident. Create the key in [OpenCode Console](https://opencode.ai/console). Exameow calls every OpenCode text model through OpenAI Chat Completions and OpenCode translates it to the model's native protocol. Free OpenCode models only work inside OpenCode's own client, so they are hidden from the picker. On the Cloudflare build chat requests go straight from the browser and are blocked by CORS; desktop, mobile and Docker builds work.
 
 ### How does the online exam feature work?
 

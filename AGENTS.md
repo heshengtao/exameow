@@ -40,6 +40,23 @@ Platform detection lives in `frontend/src/utils/platform.ts`.
 
 **Important consequence**: Core logic (file parsing, prompt building, export) is **duplicated** in Rust (`packages/core`) and TypeScript (`workers/src/*`, `frontend/src/utils/*`). When changing generation prompts, parsing, or export format, update BOTH the Rust and TS implementations to keep parity.
 
+## OpenCode Provider
+
+OpenCode is supported as a first-class endpoint preset (UI: `Mine → Config → API Sağlayıcısı → OpenCode`), with two services:
+
+| Service | Base URL | Billing |
+|---------|----------|---------|
+| OpenCode Zen | `https://opencode.ai/inference/openai/v1` | pay-as-you-go |
+| OpenCode Go | `https://opencode.ai/inference/go/openai/v1` | subscription |
+
+- **One protocol**: the app speaks OpenAI Chat Completions to `<base>/chat/completions`. OpenCode translates it to each model's native protocol, so no per-model adapter exists (official docs: "every text model also works through the other APIs").
+- **Headers**: any `opencode.ai` / `*.opencode.ai` endpoint gets `x-opencode-session: ses_...` (stable per process, **required by Go**) and `User-Agent: Exameow` from `AIClient::authorized` (`packages/core/src/ai/opencode.rs`). The browser-direct chat path adds the session header in `packages/shared/src/opencode.ts`; a browser cannot set User-Agent. The browser **model list** deliberately omits that header because opencode.ai does not allow it in the CORS preflight.
+- **Model discovery**: `<base>/models` works. `fetch_models` keeps `type == "chat"` and drops models with a zero input price — OpenCode's free tier returns HTTP 403 to every third-party client. Display names come from `name`.
+- **Parameter safety**: model `capabilities` are cached per service in `localStorage.exameow_model_caps`; `effectiveConfig()` omits `temperature`/`reasoning_effort` when the selected model rejects them. Saving keeps the user's intent (`buildConfig()`), so switching models does not erase it.
+- **No schema change**: Zen vs Go is derived from the endpoint path (`openCodeServiceOf`), so old configs keep working and custom endpoints are remembered separately in `localStorage.exameow_custom_endpoint`.
+- **Limitation**: the Cloudflare build sends chat requests straight from the browser; opencode.ai does not answer the CORS preflight for POST, so OpenCode generation works on desktop/mobile/Docker, not on Cloudflare. Model listing (GET) does work there.
+- **Release note**: old mobile shells (before this feature) do not send `x-opencode-session`, so a release that ships OpenCode must raise `ota.json.minShell` to that release; the command-diff guard in `check-ota-minshell.sh` cannot detect a header-only change.
+
 ## MCP Server (external AI harness control)
 
 A built-in MCP server lets other AI agents drive the app. One implementation, three mounts:

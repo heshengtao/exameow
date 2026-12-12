@@ -62,7 +62,7 @@ Exameow, çalışma materyallerini **10'dan fazla dosya biçiminde** çözümler
 - **5 soru türü** — Tek doğru seçmeli, çoktan seçmeli, doğru/yanlış, boşluk doldurma, kısa yanıt; tür başına sayı kontrolü
 - **İnce ayar** — Zorluk (kolay/orta/zor), çıktı dili ve konu/bölüm filtresi
 - **Akıllı partileme** — Büyük belgeler otomatik bölünür, tekrarlar ayıklanarak partiler hâlinde üretilir
-- **Her OpenAI uyumlu API** — OpenAI, DeepSeek, Qwen, GLM vb.; veya demo sitesindeki yerleşik ücretsiz Cloudflare AI
+- **Her OpenAI uyumlu API** - OpenAI, DeepSeek, Qwen, GLM, OpenCode (Zen/Go) vb.; veya demo sitesindeki yerleşik ücretsiz Cloudflare AI
 - **Dışa aktarma** — XLSX (masaüstü, mobil ve kendi barındırılan Docker'da soru görsellerini gömer), CSV (yalnızca metin) ve Word sınav kâğıtları. Cloudflare sürümü yalnızca metin üretir.
 
 ### 📚 Alıştırma modları — Daha akıllı çalış, daha çok zorlanma
@@ -212,6 +212,7 @@ Masaüstü ve mobil uygulamalarda anahtar uygulamanın içinden girilir: `Mine �
 - **Yerel yapay zekâ (Ollama)** — Ollama'yı başlatın (`ollama serve`), bir model indirin (`ollama pull llama3.1`) ve uç noktayı `http://localhost:11434/v1` olarak girin; API anahtarı alanına rastgele bir değer yazmanız yeterlidir (Ollama anahtar istemez).
 - **Yerel yapay zekâ (LM Studio)** — Sunucuyu başlatıp OpenAI uyumlu uç noktayı `http://localhost:1234/v1` olarak girin; model adı LM Studio'da yüklü modelin kimliğidir.
 - **Kendi barındırdığınız modeller** — vLLM, llama.cpp server, LiteLLM gibi OpenAI uyumlu her sunucu aynı şekilde çalışır.
+- **OpenCode (Zen / Go)** — `Mine → Config` sayfasındaki **API Sağlayıcısı** bölümünden **OpenCode**'u seçin. **OpenCode Zen** kullandıkça öde, **OpenCode Go** ise aboneliktir; API adresi seçime göre otomatik ayarlanır ve düzenlenemez, böylece anahtar yanlışlıkla başka bir sunucuya gönderilmez. Anahtarı [OpenCode Console](https://opencode.ai/console) üzerinden oluşturun (`oc_sk_...`). **Bağlantıyı Test Et** yalnızca model listesini sorgular; çalışma materyalinizi göndermez. Exameow tüm OpenCode metin modellerini OpenAI Chat Completions üzerinden çağırır, OpenCode bunu modelin yerel protokolüne çevirir. Ücretsiz OpenCode modelleri yalnızca OpenCode istemcisinde çalıştığı için listede gösterilmez. Cloudflare sürümünde istekler tarayıcıdan doğrudan gittiği için OpenCode sohbeti CORS nedeniyle çalışmaz; masaüstü, mobil ve Docker sürümlerinde çalışır.
 
 Yerel modellerde uzun belgelerde bağlam penceresi daralabilir; soru sayısını düşürmek veya belgeyi bölmek daha iyi sonuç verir.
 
@@ -343,6 +344,8 @@ Evet. Varsayılan olarak tüm veriler (soru bankaları, alıştırma kayıtları
 ### Sorun giderme
 
 - **Model hatası / 401** — `Mine → Config` sayfasında uç noktanın `/v1` ile bittiğini ve anahtarın geçerli olduğunu kontrol edin; ardından **Models** ile model listesini doğrulayın.
+- **OpenCode 403 / model erişimi** — OpenCode seçiliyken **Bağlantıyı Test Et** ile anahtarı doğrulayın. Ücretsiz OpenCode modelleri Exameow gibi üçüncü taraf istemcilerde çalışmaz; listede gizlenir. Go aboneliği yoksa Go modelleri 403 döner, Zen (kullandıkça öde) modeli seçin. Model kimliği değişmişse **Modelleri Yenile** ile listeyi güncelleyin.
+- **OpenCode Cloudflare'de çalışmıyor** — Cloudflare sürümü sohbet isteklerini doğrudan tarayıcıdan gönderir ve opencode.ai CORS başlığı döndürmez. Masaüstü, mobil veya Docker sürümünü kullanın.
 - **macOS'ta ekran kaydı çalışmıyor** — Sistem Ayarları → Gizlilik ve Güvenlik → Ekran Kaydı bölümünde Exameow'a izin verin; uygulama sizi bu ekrana yönlendirir.
 - **`exameow` uygulamayı bulamıyor** (CLI çıktısı: `未找到正在运行的 Exameow`) — Masaüstü uygulamayı açın ve `Mine → MCP` sayfasındaki anahtarın açık olduğundan emin olun; ardından `exameow status` ile tekrar deneyin.
 - **Mobilde yeni bir özellik "command not found" hatası veriyor** — eski APK kabuğu yeni arayüzü çalıştıramıyor olabilir. GitHub Releases'ten güncel APK'yı kurun; sıcak güncelleme (OTA) yalnızca uyumlu kabuklarda çalışır.

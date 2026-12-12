@@ -112,6 +112,7 @@ const routes = [
   { name: '06-mine', hash: '#/mine' },
   { name: '07-settings', hash: '#/mine/settings' },
   { name: '08-config', hash: '#/mine/config' },
+  { name: '08b-config-opencode', hash: '#/mine/config', click: 'OpenCode' },
   { name: '09-records', hash: '#/mine/records' },
   { name: '10-published', hash: '#/mine/published' },
   { name: '11-joined', hash: '#/mine/joined' },
