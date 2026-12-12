@@ -1,0 +1,4 @@
+# PDFs are byte streams: never apply end-of-line conversion to them.
+# Without this, `core.autocrlf` would rewrite the fixture on checkout and
+# silently corrupt the embedded object offsets.
+*.pdf binary
