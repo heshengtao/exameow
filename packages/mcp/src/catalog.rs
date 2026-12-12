@@ -131,7 +131,7 @@ pub fn catalog() -> Vec<ToolDef> {
                             "count": { "type": "integer", "description": "1-50, default 5" },
                             "type_counts": { "type": "object", "additionalProperties": { "type": "integer" } },
                             "difficulty": { "type": "string", "enum": ["easy", "medium", "hard"] },
-                            "language": { "type": "string", "description": "e.g. zh-CN, en" },
+                            "language": { "type": "string", "description": "e.g. zh-CN, en, tr" },
                             "topic_filter": { "type": "string" },
                             "auto_chapter": { "type": "boolean" },
                             "custom_prompt": { "type": "string" },
@@ -199,7 +199,7 @@ pub fn catalog() -> Vec<ToolDef> {
                     "questions": { "type": "array", "items": question_schema() },
                     "format": { "type": "string", "enum": ["csv", "xlsx"] },
                     "save_path": { "type": "string", "description": "Absolute path; extension should match format" },
-                    "locale": { "type": "string", "description": "Header/type-label language: zh, zh-TW, en, ja, ko, es, fr, de, ru, ar (default zh)" }
+                    "locale": { "type": "string", "description": "Header/type-label language: zh, zh-TW, en, ja, ko, es, fr, de, ru, ar, tr (default zh)" }
                 }),
                 &["questions", "format"],
             ),

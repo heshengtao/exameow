@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="exameow_sr_notification_channel">Ekran araması</string>
+    <string name="exameow_sr_notification_title">Ekran araması çalışıyor</string>
+    <string name="exameow_sr_notification_text">Ekrandaki sorular gerçek zamanlı tanınıyor</string>
+    <string name="exameow_sr_frame_hint">Yakalama çerçevesini sürükleyip soruyu kapsayacak şekilde ayarlayın</string>
+    <string name="exameow_sr_card_title">Ekran araması</string>
+    <string name="exameow_sr_begin">▶ Başlat</string>
+    <string name="exameow_sr_resume">▶ Devam et</string>
+    <string name="exameow_sr_paused">Çerçeve ayarlanıyor, tanıma duraklatıldı</string>
+    <string name="exameow_sr_empty">Eşleşen soru yok</string>
+    <string name="exameow_sr_answer">Cevap: %1$s</string>
+</resources>

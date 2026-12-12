@@ -72,7 +72,11 @@ class ScreenRecordService : Service() {
   private fun startProjection(intent: Intent) {
     val channelId = "screenrecord"
     if (Build.VERSION.SDK_INT >= 26) {
-      val chan = NotificationChannel(channelId, "录屏搜题", NotificationManager.IMPORTANCE_LOW)
+      val chan = NotificationChannel(
+        channelId,
+        getString(R.string.exameow_sr_notification_channel),
+        NotificationManager.IMPORTANCE_LOW,
+      )
       (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(chan)
     }
     val notification = if (Build.VERSION.SDK_INT >= 26) {
@@ -80,8 +84,8 @@ class ScreenRecordService : Service() {
     } else {
       @Suppress("DEPRECATION") Notification.Builder(this)
     }
-      .setContentTitle("录屏搜题运行中")
-      .setContentText("正在实时识别屏幕上的题目")
+      .setContentTitle(getString(R.string.exameow_sr_notification_title))
+      .setContentText(getString(R.string.exameow_sr_notification_text))
       .setSmallIcon(android.R.drawable.ic_menu_camera)
       .build()
 

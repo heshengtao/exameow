@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="exameow_sr_notification_channel">Screen search</string>
+    <string name="exameow_sr_notification_title">Screen search running</string>
+    <string name="exameow_sr_notification_text">Recognizing questions on the screen in real time</string>
+    <string name="exameow_sr_frame_hint">Drag the capture frame to cover the question</string>
+    <string name="exameow_sr_card_title">Screen search</string>
+    <string name="exameow_sr_begin">▶ Start</string>
+    <string name="exameow_sr_resume">▶ Resume</string>
+    <string name="exameow_sr_paused">Frame adjusting, recognition paused</string>
+    <string name="exameow_sr_empty">No matching question</string>
+    <string name="exameow_sr_answer">Answer: %1$s</string>
+</resources>

@@ -247,7 +247,7 @@ class OverlayController(
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER
       addView(TextView(activity).apply {
-        text = "拖拽移动录制框，框住题目区域"
+        text = activity.getString(R.string.exameow_sr_frame_hint)
         setTextColor(Color.WHITE)
         textSize = 11f
         setPadding(dp(10f), dp(5f), dp(10f), dp(5f))
@@ -371,7 +371,7 @@ class OverlayController(
       gravity = Gravity.CENTER_VERTICAL
     }
     titleView = TextView(activity).apply {
-      text = "录屏搜题"
+      text = activity.getString(R.string.exameow_sr_card_title)
       setTextColor(textPrimary)
       textSize = 10f
       typeface = android.graphics.Typeface.DEFAULT_BOLD
@@ -382,7 +382,7 @@ class OverlayController(
     root.addView(header)
 
     beginCardButton = TextView(activity).apply {
-      text = "\u25B6 开始录制"
+      text = activity.getString(R.string.exameow_sr_begin)
       setTextColor(Color.WHITE)
       textSize = 11f
       typeface = android.graphics.Typeface.DEFAULT_BOLD
@@ -403,7 +403,7 @@ class OverlayController(
     root.addView(beginCardButton, beginLp)
 
     pausedChip = TextView(activity).apply {
-      text = "调整录制框中，识别已暂停"
+      text = activity.getString(R.string.exameow_sr_paused)
       setTextColor(chipTextColor)
       textSize = 10f
       typeface = android.graphics.Typeface.DEFAULT_BOLD
@@ -465,7 +465,7 @@ class OverlayController(
     root.addView(bankLabel, bankLp)
 
     emptyLabel = TextView(activity).apply {
-      text = "未匹配到题目"
+      text = activity.getString(R.string.exameow_sr_empty)
       setTextColor(textSecondary)
       textSize = 10f
       gravity = Gravity.CENTER
@@ -583,7 +583,11 @@ class OverlayController(
       if (answerRoot == null) return@post
       if (paused || !everBegan) {
         beginCardButton.visibility = View.VISIBLE
-        beginCardButton.text = if (everBegan) "\u25B6 继续录制" else "\u25B6 开始录制"
+        beginCardButton.text = if (everBegan) {
+          activity.getString(R.string.exameow_sr_resume)
+        } else {
+          activity.getString(R.string.exameow_sr_begin)
+        }
         pausedChip.visibility = if (paused) View.VISIBLE else View.GONE
         emptyLabel.visibility = View.GONE
         answerLabel.visibility = View.GONE
@@ -605,7 +609,7 @@ class OverlayController(
 
       emptyLabel.visibility = View.GONE
       answerLabel.visibility = View.VISIBLE
-      answerLabel.text = "答案: $answer"
+      answerLabel.text = activity.getString(R.string.exameow_sr_answer, answer)
       stemLabel.visibility = View.VISIBLE
       stemLabel.text = stem
 

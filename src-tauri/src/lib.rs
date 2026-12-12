@@ -759,7 +759,11 @@ fn place_window(win: &tauri::WebviewWindow, x: f64, y: f64, w: f64, h: f64) -> R
 
 #[cfg(desktop)]
 #[tauri::command]
-async fn create_record_windows(app: tauri::AppHandle) -> Result<(), CommandError> {
+async fn create_record_windows(
+    app: tauri::AppHandle,
+    overlay_title: Option<String>,
+    float_title: Option<String>,
+) -> Result<(), CommandError> {
     if let Some(w) = app.get_webview_window("record-overlay") { w.close().ok(); }
     if let Some(w) = app.get_webview_window("answer-float") { w.close().ok(); }
 
@@ -802,6 +806,10 @@ async fn create_record_windows(app: tauri::AppHandle) -> Result<(), CommandError
         "record-overlay",
         overlay_url,
     )
+    // Localized by the caller (the window is created on demand, so it can know
+    // the UI language); the English title stays the fallback and is invisible
+    // anyway because the window is borderless.
+    .title(overlay_title.as_deref().unwrap_or("Recording Area"))
     // Windows quirk: a transparent window created hidden renders an opaque
     // white background when shown later (until moved/resized), so create it
     // visible with logical geometry, then correct with physical values below.
@@ -831,6 +839,7 @@ async fn create_record_windows(app: tauri::AppHandle) -> Result<(), CommandError
         "answer-float",
         float_url,
     )
+    .title(float_title.as_deref().unwrap_or("Answer"))
     .position(float_x / sf, float_y / sf)
     .inner_size(float_w / sf, float_h / sf)
     .min_inner_size(280.0, 200.0)
@@ -852,7 +861,11 @@ async fn create_record_windows(app: tauri::AppHandle) -> Result<(), CommandError
 
 #[cfg(not(desktop))]
 #[tauri::command]
-async fn create_record_windows(_app: tauri::AppHandle) -> Result<(), CommandError> {
+async fn create_record_windows(
+    _app: tauri::AppHandle,
+    _overlay_title: Option<String>,
+    _float_title: Option<String>,
+) -> Result<(), CommandError> {
     Err(CommandError(
         "Recording windows are only supported on desktop".to_string(),
     ))

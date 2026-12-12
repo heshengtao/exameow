@@ -125,6 +125,38 @@ pnpm tauri build --config src-tauri/tauri.desktop.conf.json
 
 Mobile builds deliberately use the base `tauri.conf.json` (no sidecar).
 
+## Turkish quick start
+
+`language` is free-form text, so Turkish needs no extra configuration: pass `tr`
+(or `tr-TR`) and the app writes stems, options, answers and analyses in Turkish.
+UI language and question language are independent — the interface can stay in any
+language while questions are generated in Turkish.
+
+```bash
+exameow call generate_exam --json '{
+  "source": {"path": "/abs/notes.pdf"},
+  "params": {"question_types": ["single_choice"], "count": 10, "difficulty": "medium", "language": "tr"},
+  "save_to_bank": true,
+  "bank_name": "Biyoloji · 1. ünite"
+}'
+```
+
+Over raw HTTP (local desktop, keyless):
+
+```bash
+curl -s http://127.0.0.1:5274/mcp \
+  -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"generate_exam","arguments":{"source":{"text":"Hücre, canlıların en küçük yapı birimidir."},"params":{"count":3,"language":"tr"},"save_to_bank":true}}}'
+```
+
+- `answer_question`, `judge_answer` and `explain_question` take the same `language: "tr"`.
+- Payloads are UTF-8 end to end, so `ı`, `ş`, `ğ` and `İ` survive shell arguments and
+  JSON-RPC bodies unchanged.
+- Keep `answer` canonical (option letters such as `B` / `A,C`, `True` / `False`) even
+  when the stem is Turkish; grading matches those values.
+- Agent skills have a Turkish reference:
+  [`skills/exameow/references/turkish.md`](skills/exameow/references/turkish.md).
+
 ## AI skills (any harness)
 
 The repository ships `skills/exameow/` — an Agent Skill with `SKILL.md` plus

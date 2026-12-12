@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="exameow_sr_notification_channel">录屏搜题</string>
+    <string name="exameow_sr_notification_title">录屏搜题运行中</string>
+    <string name="exameow_sr_notification_text">正在实时识别屏幕上的题目</string>
+    <string name="exameow_sr_frame_hint">拖拽移动录制框，框住题目区域</string>
+    <string name="exameow_sr_card_title">录屏搜题</string>
+    <string name="exameow_sr_begin">▶ 开始录制</string>
+    <string name="exameow_sr_resume">▶ 继续录制</string>
+    <string name="exameow_sr_paused">调整录制框中，识别已暂停</string>
+    <string name="exameow_sr_empty">未匹配到题目</string>
+    <string name="exameow_sr_answer">答案: %1$s</string>
+</resources>

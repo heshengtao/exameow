@@ -97,6 +97,7 @@ exameow call start_practice --json '{"bank_id":"bank-xxx","mode":"random"}'
 | 在线考试 | `references/exam.md` | 发布考试、管理链接、查成绩、删除；限流与 token 规则 |
 | 配置与检索 | `references/config.md` | AI 端点/模型、联网搜索、抓网页、无 Key 时的处理 |
 | 排错 | `references/troubleshoot.md` | `app_not_connected` / `app_suspended` / 401、端口、发现文件、各 Harness 配置 |
+| Türkçe | `references/turkish.md` | Türkçe kullanım: `language:"tr"`, Türkçe soru üretimi, terimler, kanonik `answer` değerleri |
 
 ## 接到「陪我刷题 / 连续提问」：标准闭环
 
@@ -190,6 +191,9 @@ ls -d /Applications/Exameow.app "$HOME/Applications/Exameow.app" 2>/dev/null || 
 
 - **答案不剧透**：`get_practice_state` / `start_practice` 返回的 `current_question` 不含答案；
   `get_bank` 含答案，是给你备课用的，不要在用户作答前贴出来。
+- **语言参数别省**：`generate_exam` 的 `params.language` 省略时是 `zh-CN`；用户要别的语言
+  （例如土耳其语 `tr`，见 `references/turkish.md`）必须显式传。题干/选项/解析可以本地化，
+  但 `answer` 仍用规范值（选项字母、`True`/`False`、填空词）。
 - **`submit_answer` 不会自动跳题**：讨论完必须显式调用 `next_question`。
 - **出题默认用 App 的算力**：`generate_exam` 由 App 里配置的 AI 端点执行，文档也在 App
   本地解析；直接把 `source.path` / `source.text` 传给它，**默认不要先 `parse_document`**
