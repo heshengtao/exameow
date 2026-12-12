@@ -1,16 +1,21 @@
-export enum QuestionType {
-  SingleChoice = 'single_choice',
-  MultiChoice = 'multi_choice',
-  TrueFalse = 'true_false',
-  FillBlank = 'fill_blank',
-  ShortAnswer = 'short_answer',
-}
+// Plain const objects instead of TS `enum`, so the Cloudflare Worker sources can
+// also be exercised by Node's native type stripping in tests. Identical runtime
+// values and string union types.
+export const QuestionType = {
+  SingleChoice: 'single_choice',
+  MultiChoice: 'multi_choice',
+  TrueFalse: 'true_false',
+  FillBlank: 'fill_blank',
+  ShortAnswer: 'short_answer',
+} as const
+export type QuestionType = (typeof QuestionType)[keyof typeof QuestionType]
 
-export enum Difficulty {
-  Easy = 'easy',
-  Medium = 'medium',
-  Hard = 'hard',
-}
+export const Difficulty = {
+  Easy: 'easy',
+  Medium: 'medium',
+  Hard: 'hard',
+} as const
+export type Difficulty = (typeof Difficulty)[keyof typeof Difficulty]
 
 export interface Question {
   id: string

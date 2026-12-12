@@ -23,7 +23,7 @@ const questions: Question[] = [
 
 const csv = generateCsvContent(questions)
 assertEqual(csvRow(csv, 0)[14], '难度', 'Worker CSV difficulty header position')
-assertEqual(csvRow(csv, 1)[14], 'hard', 'Worker CSV populated difficulty position')
+assertEqual(csvRow(csv, 1)[14], '困难', 'Worker CSV populated difficulty position')
 assertEqual(csvRow(csv, 2)[14], '', 'Worker CSV missing difficulty position')
 
 function unzipStoredFile(zip: Uint8Array, wantedName: string): string {
@@ -48,4 +48,4 @@ assertEqual(sheet.includes('r="O1"'), true, 'Worker XLSX difficulty header colum
 assertEqual(sheet.includes('r="O2"'), true, 'Worker XLSX populated difficulty column')
 assertEqual(sheet.includes('r="O3"'), true, 'Worker XLSX missing difficulty column')
 assertEqual(shared.includes('<t>难度</t>'), true, 'Worker XLSX difficulty header')
-assertEqual(shared.includes('<t>hard</t>'), true, 'Worker XLSX populated difficulty')
+assertEqual(shared.includes('<t>困难</t>'), true, 'Worker XLSX populated difficulty')

@@ -1,16 +1,21 @@
-export enum QuestionType {
-  SingleChoice = 'single_choice',
-  MultiChoice = 'multi_choice',
-  TrueFalse = 'true_false',
-  FillBlank = 'fill_blank',
-  ShortAnswer = 'short_answer',
-}
+// NOTE: plain const objects instead of TS `enum` so the same file can be loaded by
+// Node's native type stripping (`node --test`), which rejects `enum` syntax.
+// Runtime values and the string union types are identical to the previous enums.
+export const QuestionType = {
+  SingleChoice: 'single_choice',
+  MultiChoice: 'multi_choice',
+  TrueFalse: 'true_false',
+  FillBlank: 'fill_blank',
+  ShortAnswer: 'short_answer',
+} as const
+export type QuestionType = (typeof QuestionType)[keyof typeof QuestionType]
 
-export enum Difficulty {
-  Easy = 'easy',
-  Medium = 'medium',
-  Hard = 'hard',
-}
+export const Difficulty = {
+  Easy: 'easy',
+  Medium: 'medium',
+  Hard: 'hard',
+} as const
+export type Difficulty = (typeof Difficulty)[keyof typeof Difficulty]
 
 export interface QuestionImage {
   /** Content hash (sha256 hex). Image bytes live in IndexedDB under this id. */

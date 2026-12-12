@@ -5,7 +5,9 @@ import { fetchApiKeyOf, searchApiKeyOf } from '@/utils/searchConfig'
 import { EXPORT_LABELS, exportHeaderRow, exportRow } from '@/utils/exportLabels'
 import type { Locale } from '@/i18n/locales'
 
-const BASE_URL = import.meta.env.VITE_API_URL || ''
+// `import.meta.env` only exists under Vite; the optional chain keeps this module
+// importable from a plain Node test run.
+const BASE_URL = import.meta.env?.VITE_API_URL || ''
 
 export interface GenerateResult {
   questions: Question[]

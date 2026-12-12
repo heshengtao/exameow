@@ -1,2 +1,2 @@
-export * from './types'
-export * from './aiOptions'
+export * from './types.ts'
+export * from './aiOptions.ts'
