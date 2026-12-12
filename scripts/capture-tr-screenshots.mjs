@@ -22,7 +22,7 @@ const args = process.argv.slice(2)
 const argOf = (name, fallback) => args.find((a) => a.startsWith(`--${name}=`))?.split('=').slice(1).join('=') || fallback
 const BASE = argOf('base', 'http://localhost:5273')
 const LOCALE = argOf('locale', 'tr')
-const OUT = resolve(repo, argOf('out', "screenshots/${LOCALE}"))
+const OUT = resolve(repo, argOf('out', `screenshots/${LOCALE}`))
 const CHROME =
   [
     process.env.CHROME_PATH,
