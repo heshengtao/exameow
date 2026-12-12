@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { errorHintKey, localizeError } from './errorMessages.ts'
+import { errorHintKey, isFatalAIError, localizeError } from './errorMessages.ts'
 import type { LocaleMessages } from '@/i18n/locales'
 
 test('HTTP status codes map to the matching hint', () => {
@@ -19,6 +19,46 @@ test('transport and payload failures are recognized', () => {
   assert.equal(errorHintKey('No file uploaded'), 'errNoFile')
   assert.equal(errorHintKey('Invalid params JSON'), 'errInvalidParams')
   assert.equal(errorHintKey('File parse error: bad zip'), 'errFileParse')
+})
+
+test('OpenCode typed errors get their own hints without breaking generic ones', () => {
+  assert.equal(
+    errorHintKey('HTTP 403: {"error":{"type":"FreeTierError","message":"free tier is only for OpenCode"}}'),
+    'errOpenCodeFree',
+  )
+  assert.equal(
+    errorHintKey('HTTP 403: {"error":{"type":"EntitlementError","message":"OpenCode Go subscription required."}}'),
+    'errModelAccess',
+  )
+  assert.equal(
+    errorHintKey('HTTP 429: {"error":{"type":"GoUsageLimitError","message":"limit reached"}}'),
+    'errQuotaExceeded',
+  )
+  assert.equal(
+    errorHintKey('HTTP 400: {"error":{"message":"Unsupported parameter: reasoning_effort"}}'),
+    'errModelUnsupported',
+  )
+  assert.equal(
+    errorHintKey('HTTP 404: {"error":{"code":"model_not_found"}}'),
+    'errModelAccess',
+  )
+  // Existing generic mappings still win when the body carries no OpenCode type.
+  assert.equal(errorHintKey('HTTP 403 Forbidden'), 'errForbidden')
+  assert.equal(errorHintKey('429 Too Many Requests'), 'errRateLimited')
+})
+
+test('only configuration errors stop retries and request splitting', () => {
+  assert.equal(isFatalAIError('HTTP 401 Unauthorized: invalid credential'), true)
+  assert.equal(isFatalAIError('HTTP 403: model_not_found'), true)
+  assert.equal(isFatalAIError('HTTP 400: Unsupported parameter: temperature'), true)
+  assert.equal(isFatalAIError('HTTP 429: GoUsageLimitError'), true)
+  // Transient failures must still be retryable (and splitting can help for
+  // an over-long context).
+  assert.equal(isFatalAIError('429 Too Many Requests'), false)
+  assert.equal(isFatalAIError('HTTP 503 Service Unavailable'), false)
+  assert.equal(isFatalAIError('request timed out'), false)
+  assert.equal(isFatalAIError('TypeError: Failed to fetch'), false)
+  assert.equal(isFatalAIError('context length exceeded'), false)
 })
 
 test('unrecognized messages are left untouched', () => {

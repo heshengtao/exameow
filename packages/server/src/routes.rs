@@ -5,7 +5,7 @@ use axum::{
     response::Response,
     Json,
 };
-use exameow_core::ai::{chat_tool_loop_stream, tool_definitions, AIClient, AIRequestOptions, ChatEvent, ChatMessage, ChatToolConfig, ModelInfo};
+use exameow_core::ai::{chat_tool_loop_stream, endpoint_origin, tool_definitions, AIClient, AIRequestOptions, ChatEvent, ChatMessage, ChatToolConfig, ModelInfo};
 use futures_util::StreamExt;
 use exameow_core::config::{AIConfigData, ConfigStore};
 use exameow_core::exam::{
@@ -57,22 +57,73 @@ fn ai_endpoint() -> String { std::env::var("AI_ENDPOINT").unwrap_or_default() }
 fn ai_api_key() -> String { std::env::var("AI_API_KEY").unwrap_or_default() }
 fn ai_model() -> String { std::env::var("AI_MODEL").unwrap_or_default() }
 
+/// Resolve the endpoint/key pair for one request.
+///
+/// A caller-supplied endpoint must come with its own key: falling back to
+/// `AI_API_KEY` here would forward the server's stored key to an arbitrary
+/// host. The env pair is only used when the request has no endpoint.
+fn resolve_ai(
+    endpoint: Option<String>,
+    api_key: Option<String>,
+) -> Result<(String, String), (StatusCode, String)> {
+    let endpoint = endpoint.unwrap_or_default();
+    let api_key = api_key.unwrap_or_default();
+    let endpoint = endpoint.trim();
+    let api_key = api_key.trim();
+
+    if endpoint.is_empty() {
+        let env_endpoint = ai_endpoint();
+        let key = if api_key.is_empty() {
+            ai_api_key()
+        } else {
+            api_key.to_string()
+        };
+        if env_endpoint.is_empty() || key.is_empty() {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                "No AI config (set AI_ENDPOINT/AI_API_KEY env vars)".to_string(),
+            ));
+        }
+        return Ok((env_endpoint, key));
+    }
+
+    if api_key.is_empty() {
+        // A custom request may reuse the server key only for the exact same
+        // origin it was configured for, never for another host.
+        let env_endpoint = ai_endpoint();
+        let env_key = ai_api_key();
+        let same_origin = endpoint_origin(endpoint).is_some()
+            && endpoint_origin(endpoint) == endpoint_origin(&env_endpoint);
+        if same_origin && !env_key.is_empty() {
+            return Ok((endpoint.to_string(), env_key));
+        }
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "An API key is required when a custom endpoint is used".to_string(),
+        ));
+    }
+    Ok((endpoint.to_string(), api_key.to_string()))
+}
+
 pub async fn get_models(
     Query(params): Query<ModelsQuery>,
 ) -> Result<Json<Vec<ModelInfo>>, (StatusCode, String)> {
-    let endpoint = params.endpoint.as_deref().unwrap_or("");
-    let api_key = params.api_key.as_deref().unwrap_or("");
+    fetch_models(params.endpoint, params.api_key).await
+}
 
-    let (endpoint, api_key) = if endpoint.is_empty() || api_key.is_empty() {
-        let e = ai_endpoint();
-        let k = ai_api_key();
-        if e.is_empty() || k.is_empty() {
-            return Err((StatusCode::BAD_REQUEST, "No AI config (set AI_ENDPOINT/AI_API_KEY env vars)".to_string()));
-        }
-        (e, k)
-    } else {
-        (endpoint.to_string(), api_key.to_string())
-    };
+/// POST variant used by the web UI so the API key never appears in a URL or
+/// access log. The GET route stays for older clients.
+pub async fn get_models_post(
+    Json(params): Json<ModelsQuery>,
+) -> Result<Json<Vec<ModelInfo>>, (StatusCode, String)> {
+    fetch_models(params.endpoint, params.api_key).await
+}
+
+async fn fetch_models(
+    endpoint: Option<String>,
+    api_key: Option<String>,
+) -> Result<Json<Vec<ModelInfo>>, (StatusCode, String)> {
+    let (endpoint, api_key) = resolve_ai(endpoint, api_key)?;
 
     let client = AIClient::new(&endpoint, &api_key);
     let models = client
@@ -141,8 +192,7 @@ pub async fn generate_exam_handler(
         }
     }
 
-    let endpoint = if endpoint.is_empty() { ai_endpoint() } else { endpoint };
-    let api_key = if api_key.is_empty() { ai_api_key() } else { api_key };
+    let (endpoint, api_key) = resolve_ai(Some(endpoint), Some(api_key))?;
     let model = if model.is_empty() { ai_model() } else { model };
 
     if endpoint.is_empty() || api_key.is_empty() {
@@ -285,14 +335,7 @@ pub async fn answer_handler(
         return Err((StatusCode::BAD_REQUEST, "Question is empty".to_string()));
     }
 
-    let endpoint = req
-        .endpoint
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(ai_endpoint);
-    let api_key = req
-        .api_key
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(ai_api_key);
+    let (endpoint, api_key) = resolve_ai(req.endpoint, req.api_key)?;
     let model = req.model.filter(|s| !s.is_empty()).unwrap_or_else(ai_model);
 
     if endpoint.is_empty() || api_key.is_empty() {
@@ -333,14 +376,7 @@ pub async fn judge_handler(
         return Err((StatusCode::BAD_REQUEST, "User answer is empty".to_string()));
     }
 
-    let endpoint = req
-        .endpoint
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(ai_endpoint);
-    let api_key = req
-        .api_key
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(ai_api_key);
+    let (endpoint, api_key) = resolve_ai(req.endpoint, req.api_key)?;
     let model = req.model.filter(|s| !s.is_empty()).unwrap_or_else(ai_model);
 
     if endpoint.is_empty() || api_key.is_empty() {
@@ -391,14 +427,7 @@ pub async fn explain_handler(
         return Err((StatusCode::BAD_REQUEST, "Question is empty".to_string()));
     }
 
-    let endpoint = req
-        .endpoint
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(ai_endpoint);
-    let api_key = req
-        .api_key
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(ai_api_key);
+    let (endpoint, api_key) = resolve_ai(req.endpoint, req.api_key)?;
     let model = req.model.filter(|s| !s.is_empty()).unwrap_or_else(ai_model);
 
     if endpoint.is_empty() || api_key.is_empty() {
@@ -507,8 +536,7 @@ pub async fn chat_handler(
         return Err((StatusCode::BAD_REQUEST, "Messages are empty".to_string()));
     }
 
-    let endpoint = req.endpoint.filter(|s| !s.is_empty()).unwrap_or_else(ai_endpoint);
-    let api_key = req.api_key.filter(|s| !s.is_empty()).unwrap_or_else(ai_api_key);
+    let (endpoint, api_key) = resolve_ai(req.endpoint, req.api_key)?;
     let model = req.model.filter(|s| !s.is_empty()).unwrap_or_else(ai_model);
 
     if endpoint.is_empty() || api_key.is_empty() {

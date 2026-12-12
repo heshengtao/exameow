@@ -10,7 +10,7 @@ import { isTauri, isCloudflare } from '@/utils/platform'
 import { tagQuestions } from '@/utils/questionMetadata'
 import { computeBatchSpecs, splitTextChunk } from '@/utils/chunking'
 import { normalizeQuestion } from '@/utils/dataCompat'
-import { localizeError } from '@/utils/errorMessages'
+import { localizeError, isFatalAIError } from '@/utils/errorMessages'
 import { localeTag } from '@/utils/intl'
 import type { Locale } from '@/i18n/locales'
 
@@ -429,6 +429,8 @@ export const useExamStore = defineStore('exam', () => {
         } catch (e: any) {
           if (e?.name === 'AbortError' || signal.aborted) throw e
           lastFailure.value = errorText(e).slice(0, MAX_ERROR_CHARS)
+          // Never repeat a request that failed for a configuration reason.
+          if (isFatalAIError(errorText(e))) throw e
           progress.value = {
             ...progress.value,
             message: i18n.t('genRetrying', { current: batch.batch_index ?? 0, total: batch.batch_total ?? 1 }),
@@ -448,6 +450,13 @@ export const useExamStore = defineStore('exam', () => {
           return qs.length
         } catch (e: any) {
           if (e?.name === 'AbortError' || signal.aborted) throw e
+          // A bad key/model/quota will fail identically for every split, so
+          // record it once instead of fanning out into more paid requests.
+          if (isFatalAIError(errorText(e))) {
+            recordFailure(batch, e)
+            console.warn(`[Exameow] giving up on configuration error: ${e}`)
+            return 0
+          }
           const textLen = batch.text?.length ?? 0
           if (expected === 1 && textLen >= 1500 && depth < 3) {
             const [textA, textB] = splitTextChunk(batch.text!)

@@ -223,18 +223,37 @@ export function normalizeQuestionDifficulty(questions: Question[], difficulty: D
   return questions.map((question) => ({ ...question, difficulty }))
 }
 
-function parseQuestions(jsonStr: string): Question[] {
-  let cleaned = jsonStr.trim()
-  cleaned = cleaned.replace(/^```(?:json)?\s*\n?/i, '')
-  cleaned = cleaned.replace(/\n?```\s*$/i, '')
-
-  const jsonStart = cleaned.search(/[\[\{]/)
-  if (jsonStart > 0) {
-    cleaned = cleaned.substring(jsonStart)
+export function extractJsonPayload(input: string): string {
+  const text = input.trim()
+  const start = text.search(/[[{]/)
+  if (start < 0) throw new Error('AI response contains no JSON')
+  const slice = text.slice(start)
+  const stack: string[] = []
+  let inString = false
+  let escaped = false
+  for (let i = 0; i < slice.length; i++) {
+    const ch = slice[i]!
+    if (inString) {
+      if (escaped) escaped = false
+      else if (ch === '\\') escaped = true
+      else if (ch === '"') inString = false
+      continue
+    }
+    if (ch === '"') inString = true
+    else if (ch === '[' || ch === '{') stack.push(ch)
+    else if (ch === ']' || ch === '}') {
+      const open = stack.pop()
+      if (!open || (open === '[') !== (ch === ']')) {
+        throw new Error('AI response has unbalanced JSON')
+      }
+      if (stack.length === 0) return slice.slice(0, i + 1)
+    }
   }
+  throw new Error('AI response JSON is truncated (unclosed array or object)')
+}
 
-  cleaned = cleaned.trim()
-  const parsed = JSON.parse(cleaned)
+function parseQuestions(jsonStr: string): Question[] {
+  const parsed = JSON.parse(extractJsonPayload(jsonStr))
 
   let questions: Question[]
   if (Array.isArray(parsed)) {
@@ -247,6 +266,10 @@ function parseQuestions(jsonStr: string): Question[] {
 
   if (!questions.length) {
     throw new Error('AI returned empty questions array')
+  }
+  // Reject a balanced but non-question payload such as `[1]` or `["x"]`.
+  if (!questions.every((question) => question && typeof question === 'object' && !Array.isArray(question))) {
+    throw new Error('AI response is not a question array')
   }
 
   return questions

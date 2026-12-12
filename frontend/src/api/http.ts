@@ -21,8 +21,12 @@ export interface ServerConfigInfo {
 
 export const httpApi = {
   async getModels(endpoint: string, apiKey: string): Promise<ModelInfo[]> {
-    const url = `${BASE_URL}/api/models?endpoint=${encodeURIComponent(endpoint)}&api_key=${encodeURIComponent(apiKey)}`
-    const res = await fetch(url)
+    // POST so the API key stays out of the URL and server access logs.
+    const res = await fetch(`${BASE_URL}/api/models`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint, api_key: apiKey }),
+    })
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`)
     return res.json()
   },

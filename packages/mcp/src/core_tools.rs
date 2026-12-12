@@ -1,5 +1,5 @@
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
-use exameow_core::ai::{AIClient, AIRequestOptions};
+use exameow_core::ai::{endpoint_origin, AIClient, AIRequestOptions};
 use exameow_core::config::AIConfigData;
 use exameow_core::exam::{
     answer_question as core_answer_question, explain_question as core_explain_question,
@@ -53,10 +53,23 @@ fn base_config(source: &dyn AiConfigSource) -> AIConfigData {
 
 fn resolve_config(source: &dyn AiConfigSource, args: &Value) -> Result<AIConfigData, String> {
     let mut cfg = base_config(source);
-    if let Some(endpoint) = arg_str(args, "endpoint") {
+    let stored_origin = endpoint_origin(&cfg.endpoint);
+    let explicit_key = arg_str(args, "api_key");
+    let explicit_endpoint = arg_str(args, "endpoint");
+    if let Some(endpoint) = explicit_endpoint.clone() {
+        // Never forward the stored API key to a different host just because a
+        // caller passed an endpoint override. A keyless setup has nothing to leak.
+        if !cfg.api_key.trim().is_empty()
+            && explicit_key.is_none()
+            && !same_origin(stored_origin.as_deref(), &endpoint)
+        {
+            return Err(
+                "An API key is required when the endpoint points to a different host.".to_string(),
+            );
+        }
         cfg.endpoint = endpoint;
     }
-    if let Some(key) = arg_str(args, "api_key") {
+    if let Some(key) = explicit_key {
         cfg.api_key = key;
     }
     if let Some(model) = arg_str(args, "model") {
@@ -69,6 +82,14 @@ fn resolve_config(source: &dyn AiConfigSource, args: &Value) -> Result<AIConfigD
         return Err("AI model is not configured. Call set_config first.".to_string());
     }
     Ok(cfg)
+}
+
+/// `scheme://host:port` with the scheme's default port filled in.
+fn same_origin(stored: Option<&str>, candidate: &str) -> bool {
+    match (stored, endpoint_origin(candidate)) {
+        (Some(a), Some(b)) => a == b,
+        _ => false,
+    }
 }
 
 fn options_of(cfg: &AIConfigData, args: &Value) -> Result<AIRequestOptions, String> {

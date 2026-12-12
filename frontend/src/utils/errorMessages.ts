@@ -41,7 +41,8 @@ const CONTEXT_PATTERN =
 const NETWORK_PATTERN =
   /failed to fetch|fetch failed|networkerror|network error|load failed|econnrefused|econnreset|enotfound|enetunreach|dns|err_network|err_internet|connection (?:refused|reset|closed)|offline/i
 const JSON_PATTERN =
-  /unexpected token|json\.parse|failed to parse (?:json|response|body)|invalid json|unexpected end of json|not valid json/i
+  /unexpected token|json\.parse|json parse error|failed to parse (?:json|response|body)|invalid json|unexpected end of json|not valid json|ai response (?:contains no json|json is truncated|has unbalanced json|is not a question array|is neither an array|has no questions)/i
+const TRUNCATED_PATTERN = /response was truncated|finish_reason[^\n]{0,20}length|output was cut off/i
 const MISSING_KEY_PATTERN = /api[ _-]?key|apikey|unauthorized|no auth|missing key/i
 const QUOTA_PATTERN = /quota|free tier|daily limit|exceeded your current/i
 const TIMEOUT_PATTERN = /timed? ?out|timeout|etimedout|deadline exceeded/i
@@ -61,9 +62,45 @@ const BACKEND_RULES: MessageRule[] = [
   { pattern: /fetch error|crawl error/i, key: 'errFetchFailed' },
 ]
 
+/**
+ * OpenCode reports provider-side failures with a typed body such as
+ * `{"error":{"type":"FreeTierError",...}}`. These are more specific than the
+ * bare status code, so they are matched before the generic 401/403/429 map.
+ */
+const OPENCODE_RULES: MessageRule[] = [
+  {
+    pattern: /freetiererror|opencode[^\n]*free|free[^\n]*opencode/i,
+    key: 'errOpenCodeFree',
+  },
+  {
+    pattern: /entitlementerror|subscription required|no active (?:go|subscription)|not entitled/i,
+    key: 'errModelAccess',
+  },
+  {
+    pattern: /insufficient_quota|usage_not_included|credit ?limit ?exceeded|budget ?limit ?error|go ?usage ?limit|free ?usage ?limit|billing_error|out of credits/i,
+    key: 'errQuotaExceeded',
+  },
+  {
+    pattern: /unsupported (?:parameter|value)|reasoning_effort[^\n]{0,40}(?:not supported|unsupported)|temperature[^\n]{0,40}(?:not supported|unsupported)|parameter[^\n]{0,40}not supported/i,
+    key: 'errModelUnsupported',
+  },
+  {
+    pattern: /model_not_found|(?:model|model id)[^\n]{0,40}(?:not found|unavailable|does not exist)/i,
+    key: 'errModelAccess',
+  },
+  {
+    pattern: /missingsessionid|x-opencode-session/i,
+    key: 'errAiRequest',
+  },
+]
+
 export function errorHintKey(message: string): MessageKey | null {
   const text = (message ?? '').trim()
   if (!text) return null
+
+  for (const rule of OPENCODE_RULES) {
+    if (rule.pattern.test(text)) return rule.key
+  }
 
   const status = statusOf(text)
   if (status !== null) {
@@ -74,6 +111,7 @@ export function errorHintKey(message: string): MessageKey | null {
 
   if (TIMEOUT_PATTERN.test(text)) return 'errTimeout'
   if (SERVER_PATTERN.test(text)) return 'errServerError'
+  if (TRUNCATED_PATTERN.test(text)) return 'errContextTooLong'
   if (CONTEXT_PATTERN.test(text)) return 'errContextTooLong'
   if (QUOTA_PATTERN.test(text)) return 'errQuotaExhausted'
   if (JSON_PATTERN.test(text)) return 'errBadResponse'
@@ -84,6 +122,29 @@ export function errorHintKey(message: string): MessageKey | null {
     if (rule.pattern.test(text)) return rule.key
   }
   return null
+}
+
+const FATAL_HINTS = new Set<MessageKey>([
+  'errApiKeyRejected',
+  'errForbidden',
+  'errNotFound',
+  'errMissingApiKey',
+  'errInvalidParams',
+  'errModelAccess',
+  'errOpenCodeFree',
+  'errModelUnsupported',
+  'errQuotaExceeded',
+  'errQuotaExhausted',
+])
+
+/**
+ * True when retrying or re-splitting the same request cannot help (bad key,
+ * missing model access, unsupported parameter, exhausted quota). Callers use
+ * this to avoid burning extra API calls on a configuration error.
+ */
+export function isFatalAIError(message: string): boolean {
+  const key = errorHintKey(message)
+  return key !== null && FATAL_HINTS.has(key)
 }
 
 /**

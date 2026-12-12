@@ -82,6 +82,12 @@ impl AIRequestOptions {
                 self.token_parameter.clone(),
                 serde_json::json!(max_tokens),
             );
+        } else if self.token_parameter == "max_completion_tokens" {
+            // Keep the caller's fallback budget but move it to the field the
+            // selected model expects instead of sending an unsupported one.
+            if let Some(value) = obj.remove("max_tokens") {
+                obj.insert("max_completion_tokens".to_string(), value);
+            }
         }
 
         if self.omit_temperature {
@@ -115,5 +121,56 @@ impl AIRequestOptions {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn options_with_token_parameter(token_parameter: &str) -> AIRequestOptions {
+        AIRequestOptions {
+            token_parameter: token_parameter.to_string(),
+            ..AIRequestOptions::default()
+        }
+    }
+
+    #[test]
+    fn explicit_budget_replaces_both_token_fields() {
+        let mut body = serde_json::json!({ "max_tokens": 16384 });
+        let options = AIRequestOptions {
+            max_tokens: Some(4096),
+            ..options_with_token_parameter("max_completion_tokens")
+        };
+        options.apply(&mut body);
+        assert_eq!(body["max_completion_tokens"], 4096);
+        assert!(body.get("max_tokens").is_none());
+    }
+
+    #[test]
+    fn fallback_budget_moves_to_the_selected_field() {
+        let mut body = serde_json::json!({ "max_tokens": 16384 });
+        options_with_token_parameter("max_completion_tokens").apply(&mut body);
+        assert_eq!(body["max_completion_tokens"], 16384);
+        assert!(body.get("max_tokens").is_none());
+    }
+
+    #[test]
+    fn fallback_stays_as_max_tokens_by_default() {
+        let mut body = serde_json::json!({ "max_tokens": 16384 });
+        options_with_token_parameter("max_tokens").apply(&mut body);
+        assert_eq!(body["max_tokens"], 16384);
+        assert!(body.get("max_completion_tokens").is_none());
+    }
+
+    #[test]
+    fn temperature_can_be_omitted() {
+        let mut body = serde_json::json!({ "temperature": 0.7 });
+        let options = AIRequestOptions {
+            omit_temperature: true,
+            ..AIRequestOptions::default()
+        };
+        options.apply(&mut body);
+        assert!(body.get("temperature").is_none());
     }
 }

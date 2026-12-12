@@ -55,7 +55,7 @@ async fn main() {
         std::env::var("STATIC_DIR").unwrap_or_else(|_| "../frontend/dist".to_string());
 
     let app = Router::new()
-        .route("/api/models", get(routes::get_models))
+        .route("/api/models", get(routes::get_models).post(routes::get_models_post))
         .route("/api/generate", post(routes::generate_exam_handler))
         .route("/api/answer", post(routes::answer_handler))
         .route("/api/judge", post(routes::judge_handler))

@@ -299,14 +299,27 @@ DOCUMENT CONTENT:
 }
 
 pub fn parse_questions(json_str: &str) -> Result<Vec<Question>, CoreError> {
-    let cleaned = json_str
-        .trim()
-        .trim_start_matches("```json")
-        .trim_start_matches("```")
-        .trim_end_matches("```")
-        .trim();
+    let payload = extract_json_payload(json_str)?;
+    let value: serde_json::Value = serde_json::from_str(&payload)
+        .map_err(|e| CoreError::Exam(format!("JSON parse error: {e}")))?;
 
-    let questions: Vec<Question> = serde_json::from_str(cleaned)
+    // Accept either a bare array or the common `{ "questions": [...] }` wrapper.
+    let questions_value = if value.is_array() {
+        value
+    } else if let Some(questions) = value.get("questions") {
+        if !questions.is_array() {
+            return Err(CoreError::Exam(
+                "AI response has no questions array".to_string(),
+            ));
+        }
+        questions.clone()
+    } else {
+        return Err(CoreError::Exam(
+            "AI response is neither an array nor { questions: [...] }".to_string(),
+        ));
+    };
+
+    let questions: Vec<Question> = serde_json::from_value(questions_value)
         .map_err(|e| CoreError::Exam(format!("JSON parse error: {e}")))?;
 
     if questions.is_empty() {
@@ -314,6 +327,54 @@ pub fn parse_questions(json_str: &str) -> Result<Vec<Question>, CoreError> {
     }
 
     Ok(questions)
+}
+
+/// Pull the first complete JSON array/object out of a model reply, tolerating a
+/// leading sentence or a Markdown fence. Truncated or unbalanced JSON is an
+/// error, never a success: brackets inside strings are ignored.
+fn extract_json_payload(input: &str) -> Result<String, CoreError> {
+    let trimmed = input.trim();
+    let start = trimmed
+        .find(['[', '{'])
+        .ok_or_else(|| CoreError::Exam("AI response contains no JSON".to_string()))?;
+    let slice = &trimmed[start..];
+
+    let mut stack: Vec<char> = Vec::new();
+    let mut in_string = false;
+    let mut escaped = false;
+    for (index, ch) in slice.char_indices() {
+        if in_string {
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == '"' {
+                in_string = false;
+            }
+            continue;
+        }
+        match ch {
+            '"' => in_string = true,
+            '[' | '{' => stack.push(ch),
+            ']' | '}' => {
+                let open = stack
+                    .pop()
+                    .ok_or_else(|| CoreError::Exam("AI response has unbalanced JSON".to_string()))?;
+                let matches = (open == '[' && ch == ']') || (open == '{' && ch == '}');
+                if !matches {
+                    return Err(CoreError::Exam("AI response has unbalanced JSON".to_string()));
+                }
+                if stack.is_empty() {
+                    return Ok(slice[..index + ch.len_utf8()].to_string());
+                }
+            }
+            _ => {}
+        }
+    }
+
+    Err(CoreError::Exam(
+        "AI response JSON is truncated (unclosed array or object)".to_string(),
+    ))
 }
 
 pub fn normalize_question_difficulty(questions: &mut [Question], difficulty: &Difficulty) {
@@ -448,5 +509,46 @@ mod tests {
         let prompt = build_user_prompt("x", &params);
         assert!(prompt.contains("DOCUMENT CONTENT:"));
         assert!(prompt.contains("Difficulty:"));
+    }
+
+    const ONE_QUESTION: &str = r#"[{"id":"q1","type":"single_choice","stem":"S?","options":["A","B"],"answer":"A","analysis":""}]"#;
+
+    #[test]
+    fn parses_bare_and_fenced_question_arrays() {
+        assert_eq!(parse_questions(ONE_QUESTION).unwrap().len(), 1);
+        let fenced = format!("```json\n{ONE_QUESTION}\n```");
+        assert_eq!(parse_questions(&fenced).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn tolerates_a_leading_sentence_and_trailing_text() {
+        let reply = format!("Here are your questions:\n{ONE_QUESTION}\nGood luck!");
+        assert_eq!(parse_questions(&reply).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn accepts_a_questions_wrapper_object() {
+        let wrapped = format!(r#"{{"questions":{ONE_QUESTION}}}"#);
+        assert_eq!(parse_questions(&wrapped).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn truncated_or_unbalanced_json_is_rejected() {
+        let truncated = &ONE_QUESTION[..ONE_QUESTION.len() - 3];
+        assert!(parse_questions(truncated).is_err());
+        assert!(parse_questions(r#"[{"id":"q1","stem":"S?"}"#).is_err());
+        assert!(parse_questions("no json here").is_err());
+    }
+
+    #[test]
+    fn empty_question_array_is_rejected() {
+        assert!(parse_questions("[]").is_err());
+        assert!(parse_questions(r#"{"questions":[]}"#).is_err());
+    }
+
+    #[test]
+    fn brackets_inside_strings_do_not_end_the_payload() {
+        let reply = r#"[{"id":"q1","type":"single_choice","stem":"A [ bracket } brace?","options":["A","B"],"answer":"A","analysis":""}]"#;
+        assert_eq!(parse_questions(reply).unwrap()[0].stem, "A [ bracket } brace?");
     }
 }
