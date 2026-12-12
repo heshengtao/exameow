@@ -36,11 +36,17 @@ async function createService(): Promise<OcrService> {
     : { wasm: new URL(ortWasmUrl, location.href).href, mjs: new URL(ortMjsUrl, location.href).href }
 
   if (isCloudflare()) {
-    const service = await tryCreateService(ppu, ppu.V6_TINY_MODEL)
+    const service = await tryCreateService(ppu, ppu.V5_LATIN_MOBILE_MODEL)
     tlog('OCR 服务初始化完成 (CDN)')
     return service
   }
 
+  // The bundled weights are PP-OCRv5 latin, the multilingual model that covers
+  // Turkish: v6-tiny recognises lowercase ç/ğ/ö/ş/ü but silently collapses the
+  // uppercase Turkish letters (İZMİR→IZMIR, IŞIK→ISIK), while v5-latin returns
+  // all twelve `çÇğĞıİöÖşŞüÜ` and keeps English intact. Measured with
+  // `node scripts/ocr-tr-check.mjs`; keep scripts/fetch-ocr-models.mjs, the
+  // public/ocr assets and this fallback preset in sync.
   const localModel = { detection: '/ocr/detection.onnx', recognition: '/ocr/recognition.onnx', charactersDictionary: '/ocr/dict.txt' }
   try {
     const service = await tryCreateService(ppu, localModel)
@@ -48,7 +54,7 @@ async function createService(): Promise<OcrService> {
     return service
   } catch (e) {
     tlog(`本地模型加载失败，尝试 CDN: ${e instanceof Error ? e.message : String(e)}`)
-    const service = await tryCreateService(ppu, ppu.V6_TINY_MODEL)
+    const service = await tryCreateService(ppu, ppu.V5_LATIN_MOBILE_MODEL)
     tlog('OCR 服务初始化完成 (CDN fallback)')
     return service
   }
