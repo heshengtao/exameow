@@ -154,12 +154,12 @@ Install this plugin: https://github.com/heshengtao/exameow-dsh-habit
 
 ### 🌐 Cross-Platform & Privacy — Your Data, Your Device
 
-Exameow runs on **Windows, macOS, Linux, Android, and Web** (iOS via self-build). Deploy the web version with **one Docker command**. All question banks, practice records, and wrong-question history are stored locally — nothing is uploaded to a server unless you choose to use the online exam relay. API keys are encrypted with **AES-256-GCM** on desktop. The UI auto-detects system language (Chinese/English) with one-tap switching.
+Exameow runs on **Windows, macOS, Linux, Android, and Web** (iOS via self-build). Deploy the web version with **one Docker command**. All question banks, practice records, and wrong-question history are stored locally — nothing is uploaded to a server unless you choose to use the online exam relay. API keys are encrypted with **AES-256-GCM** on desktop. The UI auto-detects the system language and can be switched with one tap.
 
 - **Desktop & Mobile** — Windows, macOS, Linux, Android (iOS self-build)
 - **Self-Hosted Web** — One-command Docker deployment
 - **Local-First** — Question banks, practice records, and wrong questions stay on your device; API keys encrypted with AES-256-GCM on desktop
-- **Bilingual UI** — Auto-detects system language (Chinese / English), one-tap switch
+- **Multilingual UI** — Auto-detects the system language with a one-tap switch (English, Chinese, Japanese, Korean, Spanish, French, German, Russian, Arabic, Turkish)
 
 ## Installation
 

@@ -166,8 +166,8 @@ Exameow **Windows, macOS, Linux, Android ve Web** üzerinde çalışır (iOS'u k
 Exameow'un arayüzü çok dillidir ve Türkçe tam desteklenir. Arayüz dili ile üretilen soruların dili **birbirinden bağımsızdır**; ikisini ayrı ayrı seçersiniz.
 
 - **Arayüz dilini değiştirme** — Uygulamanın üst çubuğundaki **dil (küre) simgesine** dokunun ve açılan listeden **Türkçe**'yi seçin. Aynı ayar `Mine → System Settings` (`#/mine/settings`) sayfasındaki dil açılır listesinde de bulunur. Seçim `localStorage` içindeki `exameow-locale` anahtarında saklanır, yani bir sonraki açılışta korunur.
-- **Otomatik algılama** — Hiç seçim yapmadıysanız arayüz `navigator.language` değerine bakar; sistemi Türkçe olan cihazlarda doğrudan Türkçe açılır.
-- **Soru dili ayrı bir ayardır** — Arayüz dili yalnızca menüleri, düğmeleri ve etiketleri değiştirir. Üretilecek soruların dili, **Oluştur** ekranındaki **Dil** açılır listesinden seçilir (`params.language`); listede **Türkçe**'yi seçtiğinizde istemciye `tr` kodu gönderilir. Arayüzü Türkçe tutup İngilizce soru üretmek ya da tersi tamamen mümkündür.
+- **Otomatik algılama** — Hiç seçim yapmadıysanız arayüz `navigator.language` değerine bakar; sistemi Türkçe olan cihazlarda doğrudan Türkçe açılır. Aynı şekilde, soru dili için henüz bir seçim yapılmadıysa varsayılan çıktı dili de arayüz dilini izler; **Dil** listesinden değiştirdiğinizde bu varsayılan sizin seçiminiz olur.
+- **Soru dili ayrı bir ayardır** — Arayüz dili yalnızca menüleri, düğmeleri ve etiketleri değiştirir. Üretilecek soruların dili, **Oluştur** ekranındaki **Dil** açılır listesinden seçilir (`params.language`); listede **Türkçe**'yi seçtiğinizde istemciye `tr-TR` kodu gönderilir. Arayüzü Türkçe tutup İngilizce soru üretmek ya da tersi tamamen mümkündür.
 - **Dışa aktarılan dosyaların dili** — XLSX/CSV/Word çıktılarındaki başlıklar ve tür etiketleri arayüz dilini izler. Arayüz dilini değiştirmek, hâlihazırda üretilmiş soruların metnini değiştirmez.
 - **Türkçeye özel notlar** — Türkçe soru üretimi seçildiğinde yapay zekâya Türkçe kalite kuralları eklenir: okullarda kullanılan doğal ve akıcı Türkçe, açık olumsuzlama ("Aşağıdakilerden hangisi **yanlıştır**?"), seçeneklerin soru köküyle kişi/sayı/hâl eki uyumu ve birbirine denk, makul çeldiriciler. Türkçe büyük/küçük harf kuralları (İ/ı, I/i) doğru uygulanır; soru metinlerinde `İ` ve `ı` karakterleri korunur.
 - **Yazım ve terimler** — Arayüzde Tek Doğru Seçenekli / Çoktan Seçmeli / Doğru/Yanlış / Boşluk Doldurma / Açık Uçlu terimleri kullanılır. Materyalinizdeki terimler farklıysa üretimde "Konu" filtresi ve isteğe bağlı özel istem alanıyla yönlendirebilirsiniz.
@@ -200,7 +200,7 @@ Tüm platformlar için hazır paketler [GitHub Releases](https://github.com/hesh
 ### Sistem gereksinimleri
 
 - **Masaüstü** — Windows 10/11, macOS 11+ (Apple Silicon veya Intel), modern bir Linux dağıtımı (glibc tabanlı; AppImage veya `.deb`). Yaklaşık 150 MB disk alanı.
-- **Mobil** — Android 8.0+ (ARM64). iOS için kendi derlemeniz gerekir.
+- **Mobil** — Android 7.0+ (API 24, ARM64). iOS için kendi derlemeniz gerekir.
 - **Web / Docker** — Docker Engine ve Docker Compose; tarayıcı tarafında güncel Chrome, Edge, Firefox veya Safari.
 - **Yapay zekâ** — OpenAI uyumlu bir uç nokta ve API anahtarı. Model çağrıları için internet gerekir; bunun dışında uygulama çevrimdışı çalışır.
 

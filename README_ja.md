@@ -19,7 +19,8 @@
   <a href="README_fr.md"><b>Français</b></a> ·
   <a href="README_de.md"><b>Deutsch</b></a> ·
   <a href="README_ru.md"><b>Русский</b></a> ·
-  <a href="README_ar.md"><b>العربية</b></a>
+  <a href="README_ar.md"><b>العربية</b></a> ·
+  <a href="README.tr.md"><b>Türkçe</b></a>
 </p>
 
 <p align="center">

@@ -372,7 +372,7 @@ const TERMS_COPY: Partial<Record<Locale, LegalDoc>> = {
         ],
         list: [
           'Yasa dışı, hak ihlali içeren, müstehcen, şiddet içeren, ayrımcı veya başkalarının gizliliğini ihlal eden içerik saklamak, yayınlamak ya da dağıtmak',
-          'Hizmete saldırmak, sonda yapmak, taramak veya aşırı yük bindirmek, aşırı otomatik istek göndermek',
+          'Hizmete saldırmak, sızma testi yapmak, taramak veya aşırı yük bindirmek, aşırı otomatik istek göndermek',
           'Diğer kullanıcıları rahatsız etmek veya ücretsiz AI ve depolama kaynaklarını kötüye kullanmak',
           'Yürürlükteki herhangi bir yasa veya düzenlemeyi ihlal etmek',
         ],

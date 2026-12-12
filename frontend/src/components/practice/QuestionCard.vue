@@ -77,7 +77,7 @@ const interactive = computed(() => {
 const optionLabels = 'ABCDEFGH'.split('')
 
 /** CJK typography uses the full-width colon; every other locale uses ":". */
-const colon = computed(() => (i18n.locale === 'zh' || i18n.locale === 'zh-TW' ? '：' : ':'))
+const colon = computed(() => (['zh', 'zh-TW', 'ja', 'ko'].includes(i18n.locale) ? '：' : ':'))
 
 const correctAnswerSet = computed(() => {
   if (props.question.type === 'true_false') {

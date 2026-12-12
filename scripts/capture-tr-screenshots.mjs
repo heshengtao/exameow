@@ -107,7 +107,6 @@ const bank = {
 const routes = [
   { name: '01-practice', hash: '#/practice' },
   { name: '02-generate', hash: '#/generate' },
-  { name: '03-learn', hash: '#/learn' },
   { name: '04-search', hash: '#/search' },
   { name: '05-search-text', hash: '#/search/text' },
   { name: '06-mine', hash: '#/mine' },
@@ -118,11 +117,12 @@ const routes = [
   { name: '11-joined', hash: '#/mine/joined' },
   { name: '12-privacy', hash: '#/privacy' },
   { name: '13-terms', hash: '#/terms' },
-  // Second-level screens need a click; the labels come from the Turkish locale.
+  // `00-tauri-app.png` is captured separately from the native Tauri window; this
+// script only drives the web build, so the generated set starts at 01.
+// Second-level screens need a click; the labels come from the Turkish locale.
   { name: '14-question', hash: '#/practice', click: 'Soru Bankasına Gir' },
   { name: '15-import-dialog', hash: '#/practice', click: 'Soru Bankası İçe Aktar' },
   { name: '16-question-card', hash: '#/practice', click: ['Soru Bankasına Gir', 'Sıralı Alıştırma', 'Alıştırmayı Başlat'] },
-  { name: '17-learn', hash: '#/practice', click: ['Soru Bankasına Gir', 'AI ile Öğren', 'Alıştırmayı Başlat'] },
 ]
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
