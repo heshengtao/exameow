@@ -1,4 +1,4 @@
-import { Ai } from '@cloudflare/workers-types'
+import type { Ai } from '@cloudflare/workers-types'
 import { DEFAULT_MODEL, MAX_OUTPUT_TOKENS, MAX_PROMPT_CHARS, MAX_USER_PROMPT_CHARS, type AIRequestOptions, type ChatMessage, type ToolCall, type ToolDefinition } from './types'
 
 export interface AIChatOverrides {

@@ -2,6 +2,8 @@ use crate::ai::AIClient;
 use crate::error::CoreError;
 use serde::{Deserialize, Serialize};
 
+use super::prompt::{grading_quality_rules, language_label};
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JudgeResult {
     pub correct: bool,
@@ -25,6 +27,18 @@ pub fn build_judge_system_prompt() -> String {
         .to_string()
 }
 
+/// Judge system prompt for a specific language. Turkish grading tolerance is
+/// appended only when Turkish is requested; the JSON contract stays identical.
+pub fn build_judge_system_prompt_for_language(language: &str) -> String {
+    let rules = grading_quality_rules(language);
+    let base = build_judge_system_prompt();
+    if rules.is_empty() {
+        base
+    } else {
+        format!("{base}{rules}")
+    }
+}
+
 pub fn build_judge_user_prompt(
     stem: &str,
     reference_answer: &str,
@@ -38,7 +52,8 @@ pub fn build_judge_user_prompt(
         format!("\n\nREFERENCE ANALYSIS:\n{analysis}")
     };
     format!(
-        "Language: {language}\n\nQUESTION:\n{stem}\n\nREFERENCE ANSWER:\n{reference_answer}{analysis_block}\n\nSTUDENT ANSWER:\n{user_answer}"
+        "Language: {language}\n\nQUESTION:\n{stem}\n\nREFERENCE ANSWER:\n{reference_answer}{analysis_block}\n\nSTUDENT ANSWER:\n{user_answer}",
+        language = language_label(language)
     )
 }
 
@@ -70,7 +85,7 @@ pub async fn judge_answer(
     language: &str,
     model: &str,
 ) -> Result<JudgeResult, CoreError> {
-    let system_prompt = build_judge_system_prompt();
+    let system_prompt = build_judge_system_prompt_for_language(language);
     let user_prompt = build_judge_user_prompt(stem, reference_answer, analysis, user_answer, language);
     let response = client.chat(&system_prompt, &user_prompt, model).await?;
     parse_judge(&response)
@@ -105,5 +120,28 @@ mod tests {
         assert!(!p.contains("REFERENCE ANALYSIS"));
         let p2 = build_judge_user_prompt("stem", "ref", "because", "mine", "Chinese");
         assert!(p2.contains("REFERENCE ANALYSIS:\nbecause"));
+    }
+
+    #[test]
+    fn turkish_grading_rules_are_appended_for_turkish_only() {
+        for lang in ["tr", "tr-TR"] {
+            let prompt = build_judge_system_prompt_for_language(lang);
+            assert!(prompt.contains("Turkish Grading Rules"));
+            assert!(prompt.contains("osmoz"));
+            // The JSON contract must stay untouched.
+            assert!(prompt.contains("\"correct\": true or false"));
+            assert!(prompt.contains("\"feedback\""));
+        }
+        for lang in ["en", "zh-CN"] {
+            assert_eq!(build_judge_system_prompt_for_language(lang), build_judge_system_prompt());
+        }
+    }
+
+    #[test]
+    fn user_prompt_labels_turkish_language() {
+        let p = build_judge_user_prompt("stem", "ref", "", "mine", "tr");
+        assert!(p.starts_with("Language: Turkish (tr)"));
+        let p2 = build_judge_user_prompt("stem", "ref", "", "mine", "en-US");
+        assert!(p2.starts_with("Language: English (en-US)"));
     }
 }

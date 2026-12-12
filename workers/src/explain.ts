@@ -1,5 +1,6 @@
 import type { Ai } from '@cloudflare/workers-types'
 import { aiChat, aiChatOverrides } from './ai'
+import { languageLabel, qualityRules } from './exam'
 import { ExplainResult, type AIRequestOptions, type WebSearchResult } from './types'
 
 export interface ExplainInput {
@@ -16,7 +17,7 @@ export async function explainQuestion(
   input: ExplainInput,
   options?: AIRequestOptions
 ): Promise<ExplainResult> {
-  const systemPrompt = buildExplainSystemPrompt()
+  const systemPrompt = buildExplainSystemPrompt(input.language)
   const userPrompt = buildExplainUserPrompt(
     input.stem,
     input.referenceAnswer,
@@ -33,7 +34,7 @@ export async function explainQuestion(
   return parseExplain(response)
 }
 
-function buildExplainSystemPrompt(): string {
+function buildExplainSystemPrompt(language: string): string {
   return `You are an expert tutor helping a student learn from an exam question. You will be given an exam question (it may include options), its reference answer, and an optional reference analysis. The reference answer is authoritative — treat it as correct.
 
 ## Rules
@@ -47,7 +48,7 @@ function buildExplainSystemPrompt(): string {
 1. Respond ONLY with a valid JSON object — no explanation outside JSON, no markdown fences.
 2. The JSON object MUST have exactly this field:
    - "explanation": the explanation text (plain text, may use newlines for structure).
-3. Write "explanation" in the requested language.`
+3. Write "explanation" in the requested language.${qualityRules(language)}`
 }
 
 function buildExplainUserPrompt(
@@ -65,7 +66,7 @@ function buildExplainUserPrompt(
         )
         .join('')}`
     : ''
-  return `Language: ${language}\n\nQUESTION:\n${stem}\n\nREFERENCE ANSWER:\n${referenceAnswer}${analysisBlock}${searchBlock}`
+  return `Language: ${languageLabel(language)}\n\nQUESTION:\n${stem}\n\nREFERENCE ANSWER:\n${referenceAnswer}${analysisBlock}${searchBlock}`
 }
 
 export function parseExplain(raw: string): ExplainResult {

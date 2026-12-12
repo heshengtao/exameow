@@ -3,6 +3,8 @@ use crate::error::CoreError;
 use crate::search::SearchResult;
 use serde::{Deserialize, Serialize};
 
+use super::prompt::{language_label, quality_rules};
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExplainResult {
     pub explanation: String,
@@ -24,6 +26,18 @@ pub fn build_explain_system_prompt() -> String {
    - "explanation": the explanation text (plain text, may use newlines for structure).
 3. Write "explanation" in the requested language."#
         .to_string()
+}
+
+/// Explain system prompt for a specific language (Turkish quality rules are
+/// appended only for Turkish).
+pub fn build_explain_system_prompt_for_language(language: &str) -> String {
+    let rules = quality_rules(language);
+    let base = build_explain_system_prompt();
+    if rules.is_empty() {
+        base
+    } else {
+        format!("{base}{rules}")
+    }
 }
 
 fn build_search_block(search_results: &[SearchResult]) -> String {
@@ -59,7 +73,8 @@ pub fn build_explain_user_prompt(
     };
     format!(
         "Language: {language}\n\nQUESTION:\n{stem}\n\nREFERENCE ANSWER:\n{reference_answer}{analysis_block}{}",
-        build_search_block(search_results)
+        build_search_block(search_results),
+        language = language_label(language)
     )
 }
 
@@ -91,7 +106,7 @@ pub async fn explain_question(
     model: &str,
     search_results: &[SearchResult],
 ) -> Result<ExplainResult, CoreError> {
-    let system_prompt = build_explain_system_prompt();
+    let system_prompt = build_explain_system_prompt_for_language(language);
     let user_prompt =
         build_explain_user_prompt(stem, reference_answer, analysis, language, search_results);
     let response = client.chat(&system_prompt, &user_prompt, model).await?;
@@ -138,5 +153,24 @@ mod tests {
         let p = build_explain_user_prompt("stem", "ref", "", "English", &results);
         assert!(p.contains("WEB SEARCH RESULTS"));
         assert!(p.contains("https://example.com"));
+    }
+
+    #[test]
+    fn turkish_quality_rules_are_appended_for_turkish_only() {
+        let tr = build_explain_system_prompt_for_language("tr");
+        assert!(tr.contains("Turkish Output Quality"));
+        assert!(tr.contains("tdk") || tr.contains("TDK"));
+        for lang in ["en", "zh-CN"] {
+            assert_eq!(build_explain_system_prompt_for_language(lang), build_explain_system_prompt());
+        }
+    }
+
+    #[test]
+    fn user_prompt_labels_turkish_language() {
+        let p = build_explain_user_prompt("stem", "ref", "", "tr-TR", &[]);
+        assert!(p.starts_with("Language: Turkish (tr-TR)"));
+        // Display names stay untouched.
+        let named = build_explain_user_prompt("stem", "ref", "", "Chinese", &[]);
+        assert!(named.starts_with("Language: Chinese"));
     }
 }

@@ -4,13 +4,14 @@ import { resolveAIOptions, type AIConfig, type ChatMessage, type Question } from
 import { api } from '@/api'
 import { isCloudflare } from '@/utils/platform'
 import { useConfigStore } from '@/stores/config'
-import { useI18nStore, type Locale } from '@/stores/i18n'
+import { useI18nStore } from '@/stores/i18n'
 import {
   buildTutorSystemPrompt,
   formatQuestionForDisplay,
   formatUserAnswerForDisplay,
 } from '@/utils/learnPrompt'
 import { buildSearchQuery, formatSearchContext, searchWithCache } from '@/utils/webSearch'
+import { languageName } from '@/utils/aiClient'
 import { runToolLoop } from '@/utils/toolLoop'
 import {
   clearLearnConversation,
@@ -38,19 +39,8 @@ export interface LearnMessage {
   toolCount?: number
 }
 
-const LANGUAGE_NAMES: Record<Locale, string> = {
-  zh: 'Chinese',
-  'zh-TW': 'Traditional Chinese',
-  en: 'English',
-  ja: 'Japanese',
-  ko: 'Korean',
-  es: 'Spanish',
-  fr: 'French',
-  de: 'German',
-  ru: 'Russian',
-  ar: 'Arabic',
-}
-
+// Display name for the tutor prompt. `languageName` from aiClient is the single
+// source of truth, so adding a locale never needs a second table here.
 let messageSeq = 0
 function nextId(): string {
   messageSeq += 1
@@ -99,8 +89,8 @@ export const useLearnStore = defineStore('learn', () => {
   const isLast = computed(() => currentIndex.value >= questions.value.length - 1)
   const hasSession = computed(() => questions.value.length > 0 && currentQuestion.value !== null)
 
-  function languageName(): string {
-    return LANGUAGE_NAMES[useI18nStore().locale] ?? 'English'
+  function tutorLanguage(): string {
+    return languageName(useI18nStore().locale)
   }
 
   function buildApiMessages(searchContext?: string): ChatMessage[] {
@@ -114,7 +104,7 @@ export const useLearnStore = defineStore('learn', () => {
           m.content.trim().length > 0,
       )
       .map((m) => ({ role: m.role, content: m.content }))
-    let system = buildTutorSystemPrompt(question, languageName())
+    let system = buildTutorSystemPrompt(question, tutorLanguage())
     if (searchContext) system += `\n\n${searchContext}`
     return [{ role: 'system', content: system }, ...history]
   }

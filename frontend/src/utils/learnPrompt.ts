@@ -1,4 +1,5 @@
 import type { Question } from '@exameow/shared'
+import { languageName, qualityRules } from './aiClient'
 
 const OPTION_LETTERS = 'ABCDEFGH'
 
@@ -40,6 +41,8 @@ export function buildTutorSystemPrompt(question: Question, language: string): st
   const analysisBlock = question.analysis?.trim()
     ? `\n\nREFERENCE ANALYSIS:\n${question.analysis}`
     : ''
+  // A code (`tr`) and a name (`Turkish`) both read naturally here.
+  const replyLanguage = languageName(language) || language
 
   return `You are an expert tutor running a "Learn with AI" chat session about ONE exam question. The student is studying the question below. The reference answer is authoritative — treat it as correct.
 
@@ -51,8 +54,8 @@ export function buildTutorSystemPrompt(question: Question, language: string): st
 - If the reference answer appears wrong, still explain the most likely intended reasoning and briefly note the ambiguity at the end.
 
 ## Format
-- Reply in ${language}.
-- Use Markdown (bold, lists, tables, code) for clarity; never wrap the whole reply in one code fence.
+- Reply in ${replyLanguage}.
+- Use Markdown (bold, lists, tables, code) for clarity; never wrap the whole reply in one code fence.${qualityRules(language)}
 
 QUESTION:
 ${question.stem}${optionsText}

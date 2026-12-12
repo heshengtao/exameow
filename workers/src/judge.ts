@@ -1,5 +1,6 @@
 import type { Ai } from '@cloudflare/workers-types'
 import { aiChat, aiChatOverrides } from './ai'
+import { gradingQualityRules, languageLabel } from './exam'
 import { JudgeResult, type AIRequestOptions } from './types'
 
 export interface JudgeInput {
@@ -16,7 +17,7 @@ export async function judgeAnswer(
   input: JudgeInput,
   options?: AIRequestOptions
 ): Promise<JudgeResult> {
-  const systemPrompt = buildJudgeSystemPrompt()
+  const systemPrompt = buildJudgeSystemPrompt(input.language)
   const userPrompt = buildJudgeUserPrompt(
     input.stem,
     input.referenceAnswer,
@@ -33,7 +34,7 @@ export async function judgeAnswer(
   return parseJudge(response)
 }
 
-function buildJudgeSystemPrompt(): string {
+function buildJudgeSystemPrompt(language: string): string {
   return `You are a strict but fair exam grader. You will be given an exam question, the reference answer, an optional reference analysis, and a student's answer. Decide whether the student's answer is correct.
 
 ## Grading Rules
@@ -46,7 +47,7 @@ function buildJudgeSystemPrompt(): string {
 2. The JSON object MUST have exactly these fields:
    - "correct": true or false
    - "feedback": one or two sentences explaining why the answer is correct, or what is missing or wrong.
-3. Write "feedback" in the requested language.`
+3. Write "feedback" in the requested language.${gradingQualityRules(language)}`
 }
 
 function buildJudgeUserPrompt(
@@ -57,7 +58,7 @@ function buildJudgeUserPrompt(
   language: string
 ): string {
   const analysisBlock = analysis.trim() ? `\n\nREFERENCE ANALYSIS:\n${analysis}` : ''
-  return `Language: ${language}\n\nQUESTION:\n${stem}\n\nREFERENCE ANSWER:\n${referenceAnswer}${analysisBlock}\n\nSTUDENT ANSWER:\n${userAnswer}`
+  return `Language: ${languageLabel(language)}\n\nQUESTION:\n${stem}\n\nREFERENCE ANSWER:\n${referenceAnswer}${analysisBlock}\n\nSTUDENT ANSWER:\n${userAnswer}`
 }
 
 export function parseJudge(raw: string): JudgeResult {

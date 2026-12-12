@@ -2,6 +2,8 @@ use crate::ai::AIClient;
 use crate::error::CoreError;
 use serde::{Deserialize, Serialize};
 
+use super::prompt::{language_label, quality_rules};
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnswerResult {
     pub answer: String,
@@ -21,8 +23,20 @@ pub fn build_answer_system_prompt() -> String {
         .to_string()
 }
 
+/// Answer system prompt for a specific language (Turkish quality rules are
+/// appended only for Turkish).
+pub fn build_answer_system_prompt_for_language(language: &str) -> String {
+    let rules = quality_rules(language);
+    let base = build_answer_system_prompt();
+    if rules.is_empty() {
+        base
+    } else {
+        format!("{base}{rules}")
+    }
+}
+
 pub fn build_answer_user_prompt(question: &str, language: &str) -> String {
-    format!("Language: {language}\n\nQUESTION:\n{question}")
+    format!("Language: {language}\n\nQUESTION:\n{question}", language = language_label(language))
 }
 
 pub fn parse_answer(raw: &str) -> Result<AnswerResult, CoreError> {
@@ -50,7 +64,7 @@ pub async fn answer_question(
     language: &str,
     model: &str,
 ) -> Result<AnswerResult, CoreError> {
-    let system_prompt = build_answer_system_prompt();
+    let system_prompt = build_answer_system_prompt_for_language(language);
     let user_prompt = build_answer_user_prompt(question, language);
     let response = client.chat(&system_prompt, &user_prompt, model).await?;
     parse_answer(&response)
@@ -77,5 +91,20 @@ mod tests {
     #[test]
     fn rejects_invalid_json() {
         assert!(parse_answer("not json at all").is_err());
+    }
+
+    #[test]
+    fn turkish_quality_rules_are_appended_for_turkish_only() {
+        let tr = build_answer_system_prompt_for_language("tr-TR");
+        assert!(tr.contains("Turkish Output Quality"));
+        for lang in ["en", "zh-CN"] {
+            assert_eq!(build_answer_system_prompt_for_language(lang), build_answer_system_prompt());
+        }
+    }
+
+    #[test]
+    fn user_prompt_labels_language() {
+        assert!(build_answer_user_prompt("Q", "tr").starts_with("Language: Turkish (tr)"));
+        assert!(build_answer_user_prompt("Q", "Japanese").starts_with("Language: Japanese"));
     }
 }

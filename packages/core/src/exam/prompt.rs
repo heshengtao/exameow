@@ -3,6 +3,128 @@ use crate::error::CoreError;
 use crate::ai::AIClient;
 use crate::exam::Question;
 
+/// Lowercased primary language subtag (`tr-TR` -> `tr`, `zh_Hans_CN` -> `zh`).
+fn primary_subtag(tag: &str) -> &str {
+    tag.split(|c| c == '-' || c == '_').next().unwrap_or("")
+}
+
+/// Human-readable English name for a language code embedded in a prompt.
+///
+/// Prompts read `Language: Turkish (tr)` instead of an opaque `tr`. Unknown
+/// codes fall back to the code itself, so the label is never empty.
+pub fn language_name(language: &str) -> &str {
+    let tag = language.trim();
+    if tag.is_empty() {
+        return tag;
+    }
+    let lower = tag.to_ascii_lowercase();
+    let exact = match lower.as_str() {
+        "zh" | "zh-cn" | "zh-sg" | "zh-hans" => Some("Simplified Chinese"),
+        "zh-tw" | "zh-hk" | "zh-mo" | "zh-hant" => Some("Traditional Chinese"),
+        "en" | "en-us" | "en-gb" | "en-au" | "en-ca" => Some("English"),
+        "tr" | "tr-tr" => Some("Turkish"),
+        "ja" | "ja-jp" => Some("Japanese"),
+        "ko" | "ko-kr" => Some("Korean"),
+        "es" | "es-es" | "es-mx" => Some("Spanish"),
+        "fr" | "fr-fr" => Some("French"),
+        "de" | "de-de" => Some("German"),
+        "ru" | "ru-ru" => Some("Russian"),
+        "ar" | "ar-sa" => Some("Arabic"),
+        _ => None,
+    };
+    if let Some(name) = exact {
+        return name;
+    }
+    match primary_subtag(&lower) {
+        "zh" => {
+            if lower.contains("tw") || lower.contains("hk") || lower.contains("mo") || lower.contains("hant") {
+                "Traditional Chinese"
+            } else {
+                "Simplified Chinese"
+            }
+        }
+        "en" => "English",
+        "tr" => "Turkish",
+        "ja" => "Japanese",
+        "ko" => "Korean",
+        "es" => "Spanish",
+        "fr" => "French",
+        "de" => "German",
+        "ru" => "Russian",
+        "ar" => "Arabic",
+        _ => tag,
+    }
+}
+
+/// True when the requested prompt language is Turkish.
+///
+/// Accepts BCP-47 codes (`tr`, `tr-TR`, `tr_TR`) and display names
+/// (`Turkish`, `Türkçe`), because some callers pass a name instead of a code.
+pub fn is_turkish(language: &str) -> bool {
+    let tag = language.trim().to_lowercase();
+    tag == "tr"
+        || tag.starts_with("tr-")
+        || tag.starts_with("tr_")
+        || tag == "turkish"
+        || tag == "türkçe"
+        || tag == "turkce"
+}
+
+/// Value for a `Language:` prompt line: `Turkish (tr)` for known codes, the
+/// raw code otherwise. Stored data and API payloads keep the raw code.
+pub fn language_label(language: &str) -> String {
+    let code = language.trim();
+    let name = language_name(code);
+    if name == code {
+        code.to_string()
+    } else {
+        format!("{name} ({code})")
+    }
+}
+
+/// Extra output-quality rules for Turkish; empty for every other language.
+///
+/// The instructions stay in English (models follow English instructions most
+/// reliably) but they constrain the produced Turkish text, not the analysis.
+pub fn quality_rules(language: &str) -> &'static str {
+    if !is_turkish(language) {
+        return "";
+    }
+    r#"
+
+## Turkish Output Quality (MANDATORY)
+These rules apply to every Turkish word you produce here (stems, options, answers, analyses, explanations, feedback).
+- Write natural, fluent, grammatically correct Turkish as used in Turkish schools and universities. Never translate word by word from another language.
+- Make every question stem self-contained, unambiguous and measurable. State negations explicitly ("Aşağıdakilerden hangisi yanlıştır?"), so a "which is NOT" question cannot be misread.
+- Make every option agree with the stem in person, number and case (ek), and keep options parallel in form and length. The correct option must never be the longest, the most detailed, or the only one written in a different pattern.
+- Keep distractors plausible, homogeneous and mutually exclusive. No joke options; do not use "hepsi" / "hiçbiri" unless the source material supports them.
+- Never leak the answer through language: no option that is the only one in another grammatical form, no option that solely repeats the stem's wording, no "genellikle" / "çoğunlukla" hedge placed only in the correct option.
+- Keep established technical, scientific and medical terms in standard Turkish (TDK, Tıp Terimleri). Put the original Latin/Greek term in parentheses when it helps understanding.
+- Preserve the meaning and scientific accuracy of the source. Never add facts that are not in the source document.
+- Use Turkish number and date conventions in the text (3,14 / 1.250 / 12.12.2026). Never change machine-readable JSON values (ids, option letters A–H, "True"/"False") for style.
+- Write analyses, explanations and feedback in Turkish, in the same language as the questions.
+
+### Source material in another language
+- If the source is English or mixed-language, translate it faithfully into Turkish instead of paraphrasing loosely.
+- Keep proper nouns, cited formulas and units exactly as written; do not add or drop content; keep the document title recognizable rather than inventing a new one."#
+}
+
+/// Extra grading rules for Turkish short answers; empty for other languages.
+///
+/// Only affects how the model compares answers — the `correct`/`feedback` JSON
+/// contract is unchanged.
+pub fn grading_quality_rules(language: &str) -> &'static str {
+    if !is_turkish(language) {
+        return "";
+    }
+    r#"
+
+## Turkish Grading Rules (MANDATORY)
+- The question and the reference answer are in Turkish. Accept answers that are semantically equivalent even when Turkish suffixes or case markers differ ("osmoz" ≈ "osmozla", "İstanbul" ≈ "istanbul").
+- Tolerate diacritic slips (ç/c, ğ/g, ı/i, ö/o, ş/s, ü/u) and capitalization differences only when the meaning is unaffected.
+- Require the key concept, not exact wording. Keep the JSON fields exactly "correct" (boolean) and "feedback" (string), and write "feedback" in Turkish."#
+}
+
 pub fn build_system_prompt(auto_chapter: bool) -> String {
     let chapter_rule = if auto_chapter { r#"
 10. When chapter tagging is enabled, also include "chapter" in every question: use the original chapter title from the material, or a concise knowledge topic in the requested language if there are no headings. Use an empty string if uncertain. Reuse the same name for the same chapter within and across batches."# } else { "" };
@@ -46,6 +168,21 @@ pub fn build_system_prompt(auto_chapter: bool) -> String {
     )
 }
 
+/// System prompt for exam generation in a specific language.
+///
+/// Keeps `build_system_prompt` untouched for callers/tests that do not need the
+/// language-specific output rules, and appends the Turkish quality block only
+/// when Turkish is requested.
+pub fn build_system_prompt_for_language(auto_chapter: bool, language: &str) -> String {
+    let rules = quality_rules(language);
+    let base = build_system_prompt(auto_chapter);
+    if rules.is_empty() {
+        base
+    } else {
+        format!("{base}{rules}")
+    }
+}
+
 pub fn build_user_prompt(text: &str, params: &ExamParams) -> String {
     let difficulty_str = match params.difficulty {
         Difficulty::Easy => "easy questions suitable for beginners",
@@ -75,7 +212,9 @@ pub fn build_user_prompt(text: &str, params: &ExamParams) -> String {
     };
 
     let doc_name = match &params.source_name {
-        Some(name) if name.contains('、') => format!("\nThe documents are collectively titled: {name}\nWhen questions need to reference a specific document, use its individual title above — do NOT say \"the document\" or \"the text\".", name = name),
+        // Multiple uploaded documents are joined with ", " by the frontend;
+        // "、" is kept for data saved by older versions.
+        Some(name) if name.contains(", ") || name.contains('、') => format!("\nThe documents are collectively titled: {name}\nWhen questions need to reference a specific document, use its individual title above — do NOT say \"the document\" or \"the text\".", name = name),
         Some(name) => format!("\nThe document title is: {name}\nWhen questions need to reference this document, use \"{name}\" — do NOT say \"the document\" or \"the text\".", name = name),
         None => String::new(),
     };
@@ -149,7 +288,7 @@ DOCUMENT CONTENT:
 "#,
         count_instruction = count_instruction,
         difficulty_str = difficulty_str,
-        language = params.language,
+        language = language_label(&params.language),
         topic_note = topic_note,
         chapter_note = chapter_note,
         batch_note = batch_note,
@@ -190,7 +329,7 @@ pub async fn generate_exam(
     model: &str,
 ) -> Result<Vec<Question>, CoreError> {
     let doc_text = params.text.as_deref().unwrap_or(text);
-    let system_prompt = build_system_prompt(params.auto_chapter);
+    let system_prompt = build_system_prompt_for_language(params.auto_chapter, &params.language);
     let user_prompt = build_user_prompt(doc_text, params);
     let response = client
         .chat_with_max_tokens(&system_prompt, &user_prompt, model, params.max_tokens)
@@ -251,5 +390,63 @@ mod tests {
         let huge = "字".repeat(32_100);
         let p2 = build_user_prompt(&huge, &sample_params(None));
         assert!(p2.contains("middle omitted"));
+    }
+
+    #[test]
+    fn language_name_maps_codes_and_passes_through_unknown() {
+        for (code, name) in [
+            ("zh", "Simplified Chinese"),
+            ("zh-CN", "Simplified Chinese"),
+            ("zh-Hans", "Simplified Chinese"),
+            ("zh-TW", "Traditional Chinese"),
+            ("zh-Hant", "Traditional Chinese"),
+            ("en", "English"),
+            ("en-US", "English"),
+            ("tr", "Turkish"),
+            ("tr-TR", "Turkish"),
+            ("ja", "Japanese"),
+            ("ko", "Korean"),
+            ("es", "Spanish"),
+            ("fr", "French"),
+            ("de", "German"),
+            ("ru", "Russian"),
+            ("ar", "Arabic"),
+        ] {
+            assert_eq!(language_name(code), name, "code {code}");
+        }
+        // Unknown tags fall back to the raw code instead of an empty label.
+        assert_eq!(language_name("xx-YY"), "xx-YY");
+        assert_eq!(language_label("xx-YY"), "xx-YY");
+        assert_eq!(language_label("tr"), "Turkish (tr)");
+    }
+
+    #[test]
+    fn turkish_quality_rules_only_for_turkish() {
+        for lang in ["tr", "tr-TR", "tr_TR", "Turkish", "Türkçe"] {
+            assert!(is_turkish(lang), "{lang} should be detected as Turkish");
+            let system = build_system_prompt_for_language(false, lang);
+            assert!(system.contains("Turkish Output Quality"), "{lang}");
+            assert!(system.contains("Aşağıdakilerden hangisi yanlıştır"), "{lang}");
+            assert!(system.contains("Source material in another language"), "{lang}");
+        }
+        for lang in ["en", "en-US", "zh-CN", "zh-TW", "ar", ""] {
+            assert!(!is_turkish(lang), "{lang} should not be Turkish");
+            let system = build_system_prompt_for_language(false, lang);
+            assert!(!system.contains("Turkish Output Quality"), "{lang}");
+            assert_eq!(system, build_system_prompt(false), "{lang} must not add rules");
+        }
+    }
+
+    #[test]
+    fn user_prompt_shows_language_name_and_code() {
+        let mut params = sample_params(None);
+        params.language = "tr-TR".into();
+        assert!(build_user_prompt("x", &params).contains("Language: Turkish (tr-TR)"));
+        // Existing invariant: the raw code is still present for callers/tests.
+        assert!(build_user_prompt("x", &sample_params(None)).contains("zh-CN"));
+        // Prompt shape is unchanged apart from the label.
+        let prompt = build_user_prompt("x", &params);
+        assert!(prompt.contains("DOCUMENT CONTENT:"));
+        assert!(prompt.contains("Difficulty:"));
     }
 }
