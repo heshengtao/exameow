@@ -21,7 +21,8 @@ const repo = resolve(__dirname, '..')
 const args = process.argv.slice(2)
 const argOf = (name, fallback) => args.find((a) => a.startsWith(`--${name}=`))?.split('=').slice(1).join('=') || fallback
 const BASE = argOf('base', 'http://localhost:5273')
-const OUT = resolve(repo, argOf('out', 'screenshots/tr'))
+const LOCALE = argOf('locale', 'tr')
+const OUT = resolve(repo, argOf('out', "screenshots/${LOCALE}"))
 const CHROME =
   [
     process.env.CHROME_PATH,
@@ -218,7 +219,7 @@ try {
   await sleep(2500)
   await send('Runtime.evaluate', {
     expression: `
-      localStorage.setItem('exameow-locale', 'tr');
+      localStorage.setItem('exameow-locale', ${JSON.stringify(LOCALE)}.replace(/"/g, "'"));
       localStorage.setItem('exameow-banks', ${JSON.stringify(JSON.stringify([bank]))});
       localStorage.removeItem('exameow-practice-session');
       localStorage.setItem('exameow-wrong', JSON.stringify({
