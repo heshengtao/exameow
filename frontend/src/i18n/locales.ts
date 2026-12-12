@@ -669,6 +669,14 @@ export interface LocaleMessages {
   dialogFilterAllFiles: string
   trueFalseTrueLabel: string
   trueFalseFalseLabel: string
+  exportFailed: string
+  exportOpenFailed: string
+  templateDownloadFailed: string
+  errUnknown: string
+  scratchpadColorInk: string
+  scratchpadColorPrimary: string
+  scratchpadColorRed: string
+  scratchpadColorGreen: string
 }
 
 export const zh: LocaleMessages = {
@@ -1340,6 +1348,14 @@ export const zh: LocaleMessages = {
   dialogFilterAllFiles: "所有文件",
   trueFalseTrueLabel: "对 (True)",
   trueFalseFalseLabel: "错 (False)",
+  exportFailed: '导出失败：{reason}',
+  exportOpenFailed: '打开失败：{reason}',
+  templateDownloadFailed: '模板下载失败：{reason}',
+  errUnknown: '未知错误',
+  scratchpadColorInk: '墨色',
+  scratchpadColorPrimary: '主色',
+  scratchpadColorRed: '红色',
+  scratchpadColorGreen: '绿色',
 }
 
 export const zhTW: LocaleMessages = {
@@ -2011,6 +2027,14 @@ export const zhTW: LocaleMessages = {
   dialogFilterAllFiles: "所有檔案",
   trueFalseTrueLabel: "對 (True)",
   trueFalseFalseLabel: "錯 (False)",
+  exportFailed: '匯出失敗：{reason}',
+  exportOpenFailed: '開啟失敗：{reason}',
+  templateDownloadFailed: '範本下載失敗：{reason}',
+  errUnknown: '未知錯誤',
+  scratchpadColorInk: '墨色',
+  scratchpadColorPrimary: '主色',
+  scratchpadColorRed: '紅色',
+  scratchpadColorGreen: '綠色',
 }
 
 export const en: LocaleMessages = {
@@ -2133,7 +2157,7 @@ export const en: LocaleMessages = {
   recordsStreak: 'Day Streak',
   recordsActiveDays: 'Active Days',
   recordsTypeDist: 'Type Distribution',
-  recordsTodayAccuracy: 'Today\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\'s Accuracy',
+  recordsTodayAccuracy: 'Today\'s Accuracy',
   recordsTrend: 'Practice Trend',
   recordsTrendCount: 'Questions',
   recordsTrendAccuracy: 'Accuracy',
@@ -2489,7 +2513,7 @@ export const en: LocaleMessages = {
   otaShellTooOld: 'v{version} requires a newer app build; please install from Releases',
   otaFailed: 'Update check failed',
   updateCheckBtn: 'Check for updates',
-  updateUpToDate: 'You\\\\\\\\\\\\\\\'re on the latest version',
+  updateUpToDate: 'You\'re on the latest version',
   mineSettings: 'System Settings',
   mineSettingsDesc: 'Language, theme and updates',
   settingsTitle: 'System Settings',
@@ -2682,6 +2706,14 @@ export const en: LocaleMessages = {
   dialogFilterAllFiles: "All Files",
   trueFalseTrueLabel: "True",
   trueFalseFalseLabel: "False",
+  exportFailed: 'Export failed: {reason}',
+  exportOpenFailed: 'Open failed: {reason}',
+  templateDownloadFailed: 'Template download failed: {reason}',
+  errUnknown: 'Unknown error',
+  scratchpadColorInk: 'Ink',
+  scratchpadColorPrimary: 'Primary',
+  scratchpadColorRed: 'Red',
+  scratchpadColorGreen: 'Green',
 }
 
 export const ja: LocaleMessages = {
@@ -3353,6 +3385,14 @@ export const ja: LocaleMessages = {
   dialogFilterAllFiles: "すべてのファイル",
   trueFalseTrueLabel: "正しい (True)",
   trueFalseFalseLabel: "誤り (False)",
+  exportFailed: 'エクスポートに失敗しました: {reason}',
+  exportOpenFailed: '開くのに失敗しました: {reason}',
+  templateDownloadFailed: 'テンプレートのダウンロードに失敗しました: {reason}',
+  errUnknown: '不明なエラー',
+  scratchpadColorInk: 'インク',
+  scratchpadColorPrimary: 'メイン',
+  scratchpadColorRed: '赤',
+  scratchpadColorGreen: '緑',
 }
 
 export const ko: LocaleMessages = {
@@ -4024,6 +4064,14 @@ export const ko: LocaleMessages = {
   dialogFilterAllFiles: "모든 파일",
   trueFalseTrueLabel: "참 (True)",
   trueFalseFalseLabel: "거짓 (False)",
+  exportFailed: '내보내기 실패: {reason}',
+  exportOpenFailed: '열기 실패: {reason}',
+  templateDownloadFailed: '템플릿 다운로드 실패: {reason}',
+  errUnknown: '알 수 없는 오류',
+  scratchpadColorInk: '잉크',
+  scratchpadColorPrimary: '기본',
+  scratchpadColorRed: '빨강',
+  scratchpadColorGreen: '초록',
 }
 
 export const es: LocaleMessages = {
@@ -4695,6 +4743,14 @@ export const es: LocaleMessages = {
   dialogFilterAllFiles: "Todos los archivos",
   trueFalseTrueLabel: "Verdadero (True)",
   trueFalseFalseLabel: "Falso (False)",
+  exportFailed: 'Error al exportar: {reason}',
+  exportOpenFailed: 'No se pudo abrir: {reason}',
+  templateDownloadFailed: 'Error al descargar la plantilla: {reason}',
+  errUnknown: 'Error desconocido',
+  scratchpadColorInk: 'Tinta',
+  scratchpadColorPrimary: 'Primario',
+  scratchpadColorRed: 'Rojo',
+  scratchpadColorGreen: 'Verde',
 }
 
 export const fr: LocaleMessages = {
@@ -4796,7 +4852,7 @@ export const fr: LocaleMessages = {
   configTimeout: "Délai par tentative (secondes)",
 
   appName: 'Exameow',
-  appSubtitle: 'Générateur d\\\\\\\\\\\\\\\'Examens IA',
+  appSubtitle: 'Générateur d\'Examens IA',
   navConfig: 'Configuration',
   navGenerate: 'Générer',
   navPreview: 'Aperçu',
@@ -4805,20 +4861,20 @@ export const fr: LocaleMessages = {
   navMine: 'Mon Profil',
   mineSubtitle: 'Gérer la configuration IA et les examens',
   mineAIConfig: 'Configuration IA',
-  mineAIConfigDesc: 'Fournisseur d\\\\\\\\\\\\\\\'API, clé et modèle',
+  mineAIConfigDesc: 'Fournisseur d\'API, clé et modèle',
   minePublished: 'Mes Examens Publiés',
-  minePublishedDesc: 'Codes d\\\\\\\\\\\\\\\'accès et résultats',
+  minePublishedDesc: 'Codes d\'accès et résultats',
   mineJoined: 'Examens Rejoints',
   mineJoinedDesc: 'Scores et réentrée',
-  mineRecords: 'Historique d\\\\\\\\\\\\\\\'Entraînement',
-  mineRecordsDesc: 'Statistiques d\\\\\\\\\\\\\\\'étude',
+  mineRecords: 'Historique d\'Entraînement',
+  mineRecordsDesc: 'Statistiques d\'étude',
   recordsTotal: 'Total entraîné',
   recordsAccuracy: 'Précision',
   recordsStreak: 'Série de Jours',
   recordsActiveDays: 'Jours Actifs',
   recordsTypeDist: 'Répartition par Type',
   recordsTodayAccuracy: 'Précision du Jour',
-  recordsTrend: 'Tendance d\\\'entraînement',
+  recordsTrend: 'Tendance d\'entraînement',
   recordsTrendCount: 'Questions',
   recordsTrendAccuracy: 'Précision',
   recordsLess: 'Moins',
@@ -4832,13 +4888,13 @@ export const fr: LocaleMessages = {
   pubDeleteRecord: 'Supprimer',
   pubDeleteConfirm: 'Voulez-vous supprimer cet examen ? Les étudiants ne pourront plus y accéder.',
   privacyTitle: 'Politique de Confidentialité',
-  termsTitle: 'Conditions d\\\\\\\\\\\\\\\'Utilisation',
+  termsTitle: 'Conditions d\'Utilisation',
   cookieBannerLearnMore: 'En savoir plus',
   configTitle: 'Configuration IA',
   configSubtitle: 'Connectez votre API pour générer des examens',
-  configSectionEndpoint: 'Point d\\\\\\\'accès API',
+  configSectionEndpoint: 'Point d\'accès API',
   configSectionAuth: 'Authentification',
-  configSectionModel: 'Modèle d\\\\\\\'IA',
+  configSectionModel: 'Modèle d\'IA',
   configApiUrl: 'API URL',
   configApiKey: 'API Key',
   configFetchModels: 'Obtenir les modèles',
@@ -4848,7 +4904,7 @@ export const fr: LocaleMessages = {
   configSaved: 'Enregistré',
   configReady: 'Configuration prête. Prêt à générer des questions.',
   configReadyCta: 'Commencer la génération',
-  configAiProvider: 'Fournisseur d\\\'IA',
+  configAiProvider: 'Fournisseur d\'IA',
   configCfFree: 'Cloudflare IA Gratuit',
   configCustomApi: 'API Personnalisée',
   configCfFreeDesc: 'Offre gratuite sans clé API. Limite quotidienne.',
@@ -4883,7 +4939,7 @@ export const fr: LocaleMessages = {
   genErrorReason: 'Cause',
   configMaxTokens: 'Max Tokens de réponse',
   configMaxTokensHint: 'Laisser vide pour ne pas envoyer (décision du serveur). Recommandé si la sortie est longue',
-  genGenerateBtn: 'Générer l\\\\\\\\\\\\\\\'Examen',
+  genGenerateBtn: 'Générer l\'Examen',
   genGenerating: 'Génération en cours...',
   genFileSelected: 'Sélectionné',
   genProgressParsing: 'Analyse des fichiers...',
@@ -4932,15 +4988,15 @@ export const fr: LocaleMessages = {
   practiceImportFail: 'Import failed. Please check the file format.',
   practiceImportParsing: 'Parsing file...',
   practiceModeSequential: 'Entraînement Séquentiel',
-  practiceModeSequentialDesc: 'S\\\\\\\\\\\\\\\'entraîner dans l\\\\\\\\\\\\\\\'ordre',
+  practiceModeSequentialDesc: 'S\'entraîner dans l\'ordre',
   practiceModeRandom: 'Entraînement Aléatoire',
-  practiceModeRandomDesc: 'Mélanger l\\\\\\\\\\\\\\\'ordre des questions',
+  practiceModeRandomDesc: 'Mélanger l\'ordre des questions',
   practiceModeMock: 'Examen Blanc',
   practiceModeMockDesc: 'Mode examen avec chronomètre',
   practiceSelectBank: 'Choisir une Banque',
-  practiceSelectModeTitle: 'Choisir le Mode d\\\\\\\\\\\\\\\'Entraînement',
+  practiceSelectModeTitle: 'Choisir le Mode d\'Entraînement',
   practiceStartBtn: 'Commencer',
-  practiceMockConfigTitle: 'Paramètres de l\\\\\\\\\\\\\\\'Examen Blanc',
+  practiceMockConfigTitle: 'Paramètres de l\'Examen Blanc',
   practiceMockTypes: 'Select Types',
   practiceMockCounts: 'Question Count',
   practiceMockGenerate: 'Generate Exam',
@@ -5004,7 +5060,7 @@ export const fr: LocaleMessages = {
   practiceSelfCheckCorrect: 'Correct',
   practiceSelfCheckWrong: 'Wrong',
   practiceUnanswered: '(Unanswered)',
-  practiceContinuePractice: 'Continuer l\\\'entraînement',
+  practiceContinuePractice: 'Continuer l\'entraînement',
   practiceWrongPractice: 'Réviser les erreurs',
   practiceContinue: 'Continuer',
   practiceEnterBank: 'Accéder à la banque',
@@ -5052,7 +5108,7 @@ export const fr: LocaleMessages = {
   practiceMapRequired: 'Required',
   practiceLangZh: 'Chinese',
   practiceLangEn: 'English',
-  wrongModeTitle: 'Mode carnet d\\\'erreurs',
+  wrongModeTitle: 'Mode carnet d\'erreurs',
   wrongModeDesc: 'Entraînement ciblé sur vos erreurs',
   wrongQuestionsBtn: 'Wrong Qs',
   wrongQuestionsManage: 'Wrong',
@@ -5082,8 +5138,8 @@ export const fr: LocaleMessages = {
   searchModePhoto: 'Recherche par Photo',
   searchModePhotoDesc: 'Téléversez une image pour la reconnaissance OCR',
   searchModeCameraLive: 'Caméra en Temps Réel',
-  searchModeCameraLiveDesc: 'Pointez sur l\\\\\\\\\\\\\\\'examen pour la résolution',
-  searchModeScreenRecord: 'Capture d\\\\\\\\\\\\\\\'Écran',
+  searchModeCameraLiveDesc: 'Pointez sur l\'examen pour la résolution',
+  searchModeScreenRecord: 'Capture d\'Écran',
   searchModeScreenRecordDesc: 'Capturez la zone avec la fenêtre flottante',
   searchScreenRecordStart: 'Start Recording',
   searchScreenRecordStop: 'Stop Recording',
@@ -5161,8 +5217,8 @@ export const fr: LocaleMessages = {
   updateNow: 'Mettre à jour',
   updateLater: 'Later',
   updateDownloading: 'Téléchargement de la mise à jour…',
-  updateReady: 'Mise à jour prête. Redémarrez l\\\\\\\\\\\\\\\'application pour appliquer.',
-  updateRestart: 'Redémarrer l\\\\\\\\\\\\\\\'application',
+  updateReady: 'Mise à jour prête. Redémarrez l\'application pour appliquer.',
+  updateRestart: 'Redémarrer l\'application',
   updateFailed: 'Échec de la mise à jour. Téléchargez manuellement depuis GitHub Releases.',
   otaCheckUpdate: 'Vérifier les mises à jour',
   otaCurrentBundle: 'Paquet UI actuel',
@@ -5170,7 +5226,7 @@ export const fr: LocaleMessages = {
   otaChecking: 'Vérification…',
   otaUpToDate: 'Déjà à jour',
   otaStaged: 'v{version} téléchargée ; prendra effet au redémarrage',
-  otaShellTooOld: 'v{version} nécessite une nouvelle version de l\\\\\\\\\\\\\\\'application',
+  otaShellTooOld: 'v{version} nécessite une nouvelle version de l\'application',
   otaFailed: 'Échec de la vérification',
   updateCheckBtn: 'Vérifier les mises à jour',
   updateUpToDate: 'Vous utilisez la dernière version',
@@ -5197,8 +5253,8 @@ export const fr: LocaleMessages = {
   selectSelectAll: 'Select all',
   selectClear: 'Clear',
   selectNoMatch: 'No matches',
-  pubPublish: 'Publier L\\\\\\\\\\\\\\\'Examen',
-  pubJoin: 'Rejoindre L\\\\\\\\\\\\\\\'Examen',
+  pubPublish: 'Publier L\'Examen',
+  pubJoin: 'Rejoindre L\'Examen',
   pubDialogTitle: 'Publish Exam',
   pubFieldTitle: 'Exam Title',
   pubFieldTitlePlaceholder: 'e.g. Final Math Mock',
@@ -5218,7 +5274,7 @@ export const fr: LocaleMessages = {
   pubClose: 'Fermer',
   pubErrorInvalid: 'Please fill in all fields',
   pubMyPublished: 'My Published Exams',
-  pubLaunch: 'Lancer L\\\\\\\\\\\\\\\'Examen',
+  pubLaunch: 'Lancer L\'Examen',
   launchSelectBanks: 'Choisir des Banques',
   launchNoBanks: 'Aucune banque disponible',
   launchTypeCounts: 'Questions per Type',
@@ -5366,6 +5422,14 @@ export const fr: LocaleMessages = {
   dialogFilterAllFiles: "Tous les fichiers",
   trueFalseTrueLabel: "Vrai (True)",
   trueFalseFalseLabel: "Faux (False)",
+  exportFailed: 'Échec de l’exportation : {reason}',
+  exportOpenFailed: 'Échec de l’ouverture : {reason}',
+  templateDownloadFailed: 'Échec du téléchargement du modèle : {reason}',
+  errUnknown: 'Erreur inconnue',
+  scratchpadColorInk: 'Encre',
+  scratchpadColorPrimary: 'Principal',
+  scratchpadColorRed: 'Rouge',
+  scratchpadColorGreen: 'Vert',
 }
 
 export const de: LocaleMessages = {
@@ -6037,6 +6101,14 @@ export const de: LocaleMessages = {
   dialogFilterAllFiles: "Alle Dateien",
   trueFalseTrueLabel: "Richtig (True)",
   trueFalseFalseLabel: "Falsch (False)",
+  exportFailed: 'Export fehlgeschlagen: {reason}',
+  exportOpenFailed: 'Öffnen fehlgeschlagen: {reason}',
+  templateDownloadFailed: 'Vorlagen-Download fehlgeschlagen: {reason}',
+  errUnknown: 'Unbekannter Fehler',
+  scratchpadColorInk: 'Tinte',
+  scratchpadColorPrimary: 'Primär',
+  scratchpadColorRed: 'Rot',
+  scratchpadColorGreen: 'Grün',
 }
 
 export const ru: LocaleMessages = {
@@ -6708,6 +6780,14 @@ export const ru: LocaleMessages = {
   dialogFilterAllFiles: "Все файлы",
   trueFalseTrueLabel: "Верно (True)",
   trueFalseFalseLabel: "Неверно (False)",
+  exportFailed: 'Не удалось экспортировать: {reason}',
+  exportOpenFailed: 'Не удалось открыть: {reason}',
+  templateDownloadFailed: 'Не удалось скачать шаблон: {reason}',
+  errUnknown: 'Неизвестная ошибка',
+  scratchpadColorInk: 'Чернила',
+  scratchpadColorPrimary: 'Основной',
+  scratchpadColorRed: 'Красный',
+  scratchpadColorGreen: 'Зелёный',
 }
 
 export const ar: LocaleMessages = {
@@ -7379,6 +7459,14 @@ export const ar: LocaleMessages = {
   dialogFilterAllFiles: "كل الملفات",
   trueFalseTrueLabel: "صح (True)",
   trueFalseFalseLabel: "خطأ (False)",
+  exportFailed: 'فشل التصدير: {reason}',
+  exportOpenFailed: 'فشل الفتح: {reason}',
+  templateDownloadFailed: 'فشل تنزيل القالب: {reason}',
+  errUnknown: 'خطأ غير معروف',
+  scratchpadColorInk: 'حبر',
+  scratchpadColorPrimary: 'أساسي',
+  scratchpadColorRed: 'أحمر',
+  scratchpadColorGreen: 'أخضر',
 }
 
 export const tr: LocaleMessages = {
@@ -7972,7 +8060,7 @@ export const tr: LocaleMessages = {
   configSearchEnable: "Web aramasını etkinleştir",
   configSearchProvider: "Arama sağlayıcısı",
   configSearchTavily: "Tavily",
-  configSearchDeepseek: "DeepSeek Search",
+  configSearchDeepseek: "DeepSeek Arama",
   configSearchApiKey: "Arama API anahtarı",
   configSearchMaxResults: "Arama başına sonuç",
   configSearchTavilyHint: "API anahtarınızı Tavily konsolundan alın: ",
@@ -8050,6 +8138,14 @@ export const tr: LocaleMessages = {
   dialogFilterAllFiles: "Tüm Dosyalar",
   trueFalseTrueLabel: "Doğru (True)",
   trueFalseFalseLabel: "Yanlış (False)",
+  exportFailed: 'Dışa aktarma başarısız: {reason}',
+  exportOpenFailed: 'Açma başarısız: {reason}',
+  templateDownloadFailed: 'Şablon indirilemedi: {reason}',
+  errUnknown: 'Bilinmeyen hata',
+  scratchpadColorInk: 'Mürekkep',
+  scratchpadColorPrimary: 'Ana renk',
+  scratchpadColorRed: 'Kırmızı',
+  scratchpadColorGreen: 'Yeşil',
 }
 
 export interface LocaleOption {

@@ -50,6 +50,11 @@ function isNavActive(item: { path: string }): boolean {
 
 const currentNavIndex = computed(() => navItems.findIndex(item => isNavActive(item)))
 
+// Tooltip for the theme cycle button, translated instead of showing 'system'/'light'/'dark'
+const themeTitle = computed(() =>
+  i18n.t(theme.value === 'system' ? 'themeSystem' : theme.value === 'light' ? 'themeLight' : 'themeDark'),
+)
+
 // Measure active button offset & width for dynamic desktop sliding pill
 const desktopNavButtons = ref<(HTMLElement | null)[]>([])
 const pillStyle = ref<{ left: string; width: string }>({ left: '0px', width: '0px' })
@@ -165,7 +170,7 @@ const headerStyle = {
           >
             <LanguageIcon class="w-5 h-5" />
           </button>
-          <button class="btn-icon" @click="cycleTheme" :title="theme">
+          <button class="btn-icon" @click="cycleTheme" :title="themeTitle">
             <ComputerDesktopIcon v-if="theme === 'system'" class="w-5 h-5" />
             <SunIcon v-else-if="theme === 'light'" class="w-5 h-5" />
             <MoonIcon v-else class="w-5 h-5" />

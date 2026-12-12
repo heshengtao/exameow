@@ -30,7 +30,7 @@ const SEARCH_PROVIDER_META: Record<string, ProviderMeta> = {
   tavily: { label: 'Tavily', url: 'https://app.tavily.com/home' },
   exa: { label: 'Exa', url: 'https://dashboard.exa.ai/api-keys' },
   firecrawl: { label: 'Firecrawl', url: 'https://www.firecrawl.dev/app/api-keys' },
-  bocha: { label: '博查 Bocha', url: 'https://open.bochaai.com' },
+  bocha: { label: 'Bocha', url: 'https://open.bochaai.com' },
 }
 
 const FETCH_PROVIDER_META: Record<string, ProviderMeta> = {
@@ -233,7 +233,7 @@ async function handleSave() {
         <ServerIcon class="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 z-10" style="color: rgb(var(--md-on-surface-variant))" />
         <input
           v-model="configStore.endpoint"
-          placeholder="https://<your_api_url>/v1"
+          placeholder="https://api.example.com/v1"
           class="input-outlined !pl-11 !rounded-2xl !py-3"
         />
       </div>

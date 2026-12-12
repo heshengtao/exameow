@@ -33,7 +33,10 @@ const paperTitle = computed(() => baseFileName.value.replace(/\.[^.\\/]+$/, '') 
 async function saveFile(filename: string, content: string | Uint8Array): Promise<string | null> {
   try {
     const mod: any = await import('@tauri-apps/plugin-dialog')
-    const path = await mod.save({ defaultPath: filename, filters: [{ name: 'File', extensions: [filename.split('.').pop() || '*'] }] })
+    const ext = (filename.split('.').pop() || '').toLowerCase()
+    const filterName =
+      ext === 'csv' ? i18n.t('practiceImportCsv') : ext === 'xlsx' ? i18n.t('practiceImportExcel') : i18n.t('dialogFilterAllFiles')
+    const path = await mod.save({ defaultPath: filename, filters: [{ name: filterName, extensions: [ext || '*'] }] })
     if (!path) return null
     if (typeof content === 'string') {
       await api.exportCsv(examStore.questions, path)
@@ -52,7 +55,7 @@ async function saveFile(filename: string, content: string | Uint8Array): Promise
     exportFilePath.value = savedPath
     return savedPath
   } catch (e: any) {
-    exportError.value = 'Export failed: ' + (e.message || String(e))
+    exportError.value = i18n.t('exportFailed', { reason: e.message || String(e) })
     return null
   }
 }
@@ -62,7 +65,7 @@ async function handleShare() {
     const { openPath } = await import('@tauri-apps/plugin-opener')
     await openPath(exportFilePath.value!)
   } catch (e: any) {
-    exportError.value = 'Open failed: ' + (e.message || String(e))
+    exportError.value = i18n.t('exportOpenFailed', { reason: e.message || String(e) })
   }
 }
 

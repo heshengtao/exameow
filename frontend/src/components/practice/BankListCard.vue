@@ -93,7 +93,7 @@ async function handleExportBank(bank: QuestionBank, format: BankExportFormat) {
       templateExportSuccess.value = i18n.t('previewExportSaved') + result.path + suffix
       templateExportFilePath.value = result.path
     } else if (!result.cancelled) {
-      templateExportError.value = 'Export failed: ' + (result.error ?? 'unknown')
+      templateExportError.value = i18n.t('exportFailed', { reason: result.error ?? i18n.t('errUnknown') })
     }
   } finally {
     exportingBank.value = false
@@ -195,7 +195,7 @@ async function handleDownloadTemplate() {
         templateExportSuccess.value = i18n.t('previewExportSaved') + savedPath
         templateExportFilePath.value = savedPath
       } catch (e: any) {
-        templateExportError.value = 'Template download failed: ' + String(e?.message ?? e)
+        templateExportError.value = i18n.t('templateDownloadFailed', { reason: String(e?.message ?? e) })
       }
     } else {
       const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
@@ -209,7 +209,7 @@ async function handleDownloadTemplate() {
       templateExportFilePath.value = filename
     }
   } catch (e: any) {
-    templateExportError.value = 'Template download failed: ' + String(e?.message ?? e)
+    templateExportError.value = i18n.t('templateDownloadFailed', { reason: String(e?.message ?? e) })
   } finally {
     downloadingTemplate.value = false
   }

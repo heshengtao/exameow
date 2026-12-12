@@ -7,7 +7,7 @@
     "dev": "cd frontend && pnpm dev",
     "build": "cd frontend && pnpm build",
     "build:cli": "bash scripts/build-exameow-cli.sh",
-    "test": "node scripts/check-i18n.mjs && cd frontend && npm test && cd ../workers && npm test",
+    "test": "node scripts/check-i18n.mjs && node --test scripts/check-i18n.test.mjs && pnpm -C frontend test && pnpm -C workers test",
     "android:patch": "bash scripts/patch-android-cleartext.sh",
     "tauri": "tauri"
   },

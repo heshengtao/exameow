@@ -89,10 +89,10 @@ const isEmpty = computed(() => strokes.value.length === 0)
 const canClear = computed(() => strokes.value.length > 0)
 
 const COLORS = [
-  { token: '--md-on-surface', label: 'ink' },
-  { token: '--md-primary', label: 'primary' },
-  { token: '--md-error', label: 'red' },
-  { token: '--sp-green', label: 'green' },
+  { token: '--md-on-surface', labelKey: 'scratchpadColorInk' },
+  { token: '--md-primary', labelKey: 'scratchpadColorPrimary' },
+  { token: '--md-error', labelKey: 'scratchpadColorRed' },
+  { token: '--sp-green', labelKey: 'scratchpadColorGreen' },
 ] as const
 
 const WIDTHS = [2, 4, 7] as const
@@ -514,7 +514,7 @@ onBeforeUnmount(() => {
                     ? 'rgb(var(--md-on-surface))'
                     : 'rgb(var(--md-outline-variant) / 0.6)',
               }"
-              :aria-label="item.label"
+              :aria-label="i18n.t(item.labelKey)"
               @click="pickColor(item.token)"
             />
             <span
