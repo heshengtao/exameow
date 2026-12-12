@@ -5,10 +5,12 @@ import { useConfigStore } from '@/stores/config'
 
 import { useI18nStore } from '@/stores/i18n'
 import { isCloudflare, isTauri } from '@/utils/platform'
+import { localizeError } from '@/utils/errorMessages'
+import { OPENCODE_CONSOLE_URL } from '@exameow/shared'
 import BaseCombobox from '@/components/common/BaseCombobox.vue'
 import BaseSelect from '@/components/common/BaseSelect.vue'
 import BaseSwitch from '@/components/common/BaseSwitch.vue'
-import { ServerIcon, KeyIcon, CloudArrowDownIcon, CpuChipIcon, CheckCircleIcon, EyeIcon, EyeSlashIcon, CheckIcon, ArrowRightIcon, ArrowLeftIcon, CloudIcon, AdjustmentsHorizontalIcon, ChevronDownIcon, GlobeAltIcon, DocumentTextIcon } from '@heroicons/vue/24/outline'
+import { ServerIcon, KeyIcon, CloudArrowDownIcon, CpuChipIcon, CheckCircleIcon, EyeIcon, EyeSlashIcon, CheckIcon, ArrowRightIcon, ArrowLeftIcon, CloudIcon, AdjustmentsHorizontalIcon, ChevronDownIcon, GlobeAltIcon, DocumentTextIcon, BoltIcon, SignalIcon } from '@heroicons/vue/24/outline'
 
 const configStore = useConfigStore()
 const router = useRouter()
@@ -123,6 +125,15 @@ const saveError = ref('')
 const configFetchError = ref('')
 const configFetching = ref(false)
 
+const testResult = ref<{ ok: boolean; text: string } | null>(null)
+
+const testDisabled = computed(() => {
+  if (configStore.testingConnection) return true
+  if (isCloudflare() && configStore.aiProvider === 'cf-free') return false
+  if (!isCloudflare() && !isTauri() && configStore.aiProvider === 'server') return false
+  return !configStore.endpoint || !configStore.apiKey
+})
+
 const showEndpointAndAuth = computed(() => {
   if (isTauri()) return true
   if (isCloudflare()) return configStore.aiProvider === 'custom'
@@ -141,8 +152,25 @@ async function handleFetchModels() {
   configFetching.value = true
   try {
     await configStore.fetchModels()
-    configStore.model = ''
-  } catch (e: any) { configFetchError.value = e.message || String(e) } finally { configFetching.value = false }
+    // Keep a still-valid selection instead of clearing it on every refresh.
+  } catch (e: any) { configFetchError.value = localizeError(e.message || String(e), i18n.t) } finally { configFetching.value = false }
+}
+
+async function handleTestConnection() {
+  testResult.value = null
+  const result = await configStore.testConnection()
+  testResult.value = result.ok
+    ? { ok: true, text: i18n.t('configTestSuccess', { count: result.count ?? 0 }) }
+    : { ok: false, text: localizeError(result.error ?? '', i18n.t) }
+}
+
+function selectService(service: 'zen' | 'go') {
+  configStore.setOpenCodeService(service)
+  testResult.value = null
+}
+
+function openOpenCodeConsole() {
+  void openExternal(OPENCODE_CONSOLE_URL)
 }
 
 
@@ -152,7 +180,7 @@ async function handleSave() {
     await configStore.save()
     saveSuccess.value = true
     setTimeout(() => saveSuccess.value = false, 2500)
-  } catch (e: any) { saveError.value = e.message || String(e) }
+  } catch (e: any) { saveError.value = localizeError(e.message || String(e), i18n.t) }
 }
 </script>
 
@@ -226,6 +254,50 @@ async function handleSave() {
       </p>
     </div>
 
+    <!-- API provider preset: custom endpoint vs OpenCode (Zen / Go) -->
+    <div v-if="showEndpointAndAuth" class="card-filled p-5 sm:p-6 mb-4 shadow-sm border border-[rgb(var(--md-outline-variant)/0.3)]">
+      <label class="text-label-md font-semibold block mb-3" style="color: rgb(var(--md-on-surface-variant))">{{ i18n.t('configApiPreset') }}</label>
+      <div class="flex items-center gap-3 flex-wrap">
+        <button
+          class="btn-tonal text-sm !px-5 !py-2.5"
+          :class="{ 'btn-filled': !configStore.isOpenCode }"
+          @click="configStore.setCustomPreset()"
+        >
+          <ServerIcon class="w-4 h-4" />
+          <span>{{ i18n.t('configCustomApi') }}</span>
+        </button>
+        <button
+          class="btn-tonal text-sm !px-5 !py-2.5"
+          :class="{ 'btn-filled': configStore.isOpenCode }"
+          @click="configStore.setOpenCodePreset()"
+        >
+          <BoltIcon class="w-4 h-4" />
+          <span>{{ i18n.t('configOpenCode') }}</span>
+        </button>
+      </div>
+      <template v-if="configStore.isOpenCode">
+        <label class="text-label-md font-semibold block mt-4 mb-2" style="color: rgb(var(--md-on-surface-variant))">{{ i18n.t('configOpenCodeService') }}</label>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button
+            class="btn-tonal text-sm !px-4 !py-2"
+            :class="{ 'btn-filled': configStore.openCodeService === 'zen' }"
+            @click="selectService('zen')"
+          >{{ i18n.t('configOpenCodeZen') }}</button>
+          <button
+            class="btn-tonal text-sm !px-4 !py-2"
+            :class="{ 'btn-filled': configStore.openCodeService === 'go' }"
+            @click="selectService('go')"
+          >{{ i18n.t('configOpenCodeGo') }}</button>
+        </div>
+        <p class="text-body-sm mt-3" style="color: rgb(var(--md-on-surface-variant))">
+          {{ i18n.t('configOpenCodeDesc') }}
+        </p>
+        <p v-if="isCloudflare()" class="text-body-sm mt-2" style="color: rgb(var(--md-error))">
+          {{ i18n.t('configOpenCodeCfHint') }}
+        </p>
+      </template>
+    </div>
+
     <!-- Endpoint (custom API or non-CF) -->
     <div v-if="showEndpointAndAuth" class="card-filled p-5 sm:p-6 mb-4 shadow-sm border border-[rgb(var(--md-outline-variant)/0.3)]">
       <label class="text-label-md font-semibold block mb-3" style="color: rgb(var(--md-on-surface-variant))">{{ i18n.t('configSectionEndpoint') }}</label>
@@ -234,9 +306,14 @@ async function handleSave() {
         <input
           v-model="configStore.endpoint"
           placeholder="https://api.example.com/v1"
+          :readonly="configStore.isOpenCode"
           class="input-outlined !pl-11 !rounded-2xl !py-3"
+          :class="{ 'opacity-70 cursor-default': configStore.isOpenCode }"
         />
       </div>
+      <p v-if="configStore.isOpenCode" class="text-body-sm mt-2" style="color: rgb(var(--md-on-surface-variant))">
+        {{ i18n.t('configOpenCodeEndpointLocked') }}
+      </p>
     </div>
 
     <!-- Auth (custom API or non-CF) -->
@@ -255,6 +332,25 @@ async function handleSave() {
           <EyeIcon v-else class="w-4 h-4" />
         </button>
       </div>
+      <p v-if="configStore.isOpenCode" class="text-body-sm mt-2" style="color: rgb(var(--md-on-surface-variant))">
+        <button
+          type="button"
+          class="underline cursor-pointer"
+          style="color: rgb(var(--md-primary))"
+          @click="openOpenCodeConsole"
+        >{{ i18n.t('configOpenCodeGetKey') }}</button>
+      </p>
+      <div class="mt-4 flex items-center gap-3 flex-wrap">
+        <button class="btn-tonal text-sm !px-4 !py-2.5" :disabled="testDisabled" @click="handleTestConnection">
+          <SignalIcon class="w-4 h-4" />
+          <span>{{ i18n.t('configTestConnection') }}</span>
+        </button>
+        <span
+          v-if="testResult"
+          class="text-body-sm font-medium"
+          :style="{ color: testResult.ok ? 'rgb(var(--md-primary))' : 'rgb(var(--md-error))' }"
+        >{{ testResult.text }}</span>
+      </div>
     </div>
 
     <!-- Model -->
@@ -267,19 +363,22 @@ async function handleSave() {
           @click="handleFetchModels"
         >
           <CloudArrowDownIcon class="w-4 h-4" />
-          <span>{{ configFetching ? '...' : i18n.t('configFetchModels') }}</span>
+          <span>{{ configFetching ? '...' : i18n.t(configStore.isOpenCode ? 'configRefreshModels' : 'configFetchModels') }}</span>
         </button>
         <div class="flex-1 relative w-full">
           <CpuChipIcon class="absolute left-3.5 top-3.5 w-5 h-5 z-10 pointer-events-none" style="color: rgb(var(--md-on-surface-variant))" />
           <BaseCombobox
             :model-value="configStore.model"
-            :options="configStore.models.map(m => ({ value: m.id, label: m.id }))"
+            :options="configStore.models.map(m => ({ value: m.id, label: m.name || m.id }))"
             :placeholder="i18n.t('configEnterModel')"
             class="[&_input]:!pl-11 [&_input]:!rounded-2xl [&_input]:!py-3"
             @update:model-value="configStore.model = $event"
           />
         </div>
       </div>
+      <p v-if="configStore.isOpenCode" class="text-body-sm mt-3" style="color: rgb(var(--md-on-surface-variant))">
+        {{ i18n.t('configOpenCodeFreeHint') }}
+      </p>
     </div>
 
     <!-- Web search -->

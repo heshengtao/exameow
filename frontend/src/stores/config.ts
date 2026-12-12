@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
 import type { AIConfig, ChatToolConfig, ChatToolName, ChatToolOptions, FetchProvider, ModelInfo, ReasoningEffort, SearchConfig, SearchProvider, TokenParameter, VendorId } from '@exameow/shared'
+import { isOpenCodeEndpoint, openCodeBaseFor, openCodeServiceOf, type OpenCodeService } from '@exameow/shared'
 import { api } from '@/api'
 import { isCloudflare, isTauri } from '@/utils/platform'
 import type { ServerConfigInfo } from '@/api/http'
@@ -10,6 +11,32 @@ import { fetchModelsFromEndpoint } from '@/utils/modelList'
 import { normalizeEndpoint, withV1Suffix } from '@/utils/endpoint'
 
 export type AIProvider = 'cf-free' | 'custom' | 'server'
+
+/** Last non-OpenCode endpoint, restored when the user switches back. */
+const CUSTOM_ENDPOINT_KEY = 'exameow_custom_endpoint'
+/** OpenCode model capabilities, cached so parameter support survives a restart. */
+const MODEL_CAPS_KEY = 'exameow_model_caps'
+
+interface ModelCap {
+  temperature?: boolean
+  reasoning?: boolean
+  efforts?: string[]
+}
+
+/** Prompt-cache/routing id and capability key are scoped per OpenCode service. */
+function capKey(service: OpenCodeService | null, id: string): string {
+  return `${service ?? 'custom'}:${id}`
+}
+
+function readModelCaps(): Record<string, ModelCap> {
+  try {
+    const raw = localStorage.getItem(MODEL_CAPS_KEY)
+    const parsed = raw ? JSON.parse(raw) : null
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
 
 const SEARCH_PROVIDERS: SearchProvider[] = ['deepseek', 'tavily', 'exa', 'firecrawl', 'bocha']
 const FETCH_PROVIDERS: FetchProvider[] = ['deepseek', 'tavily', 'jina', 'exa', 'firecrawl']
@@ -41,7 +68,11 @@ export const useConfigStore = defineStore('config', () => {
   const retries = ref(0)
   const timeoutSeconds = ref<number | null>(null)
   const models = ref<ModelInfo[]>([])
+  const modelCaps = ref<Record<string, ModelCap>>(readModelCaps())
+  /** Per-preset keys kept in memory so switching never sends a key to another host. */
+  const presetKeys = ref<{ custom?: string; opencode?: string }>({})
   const loading = ref(false)
+  const testingConnection = ref(false)
   const aiProvider = ref<AIProvider>('cf-free')
   const serverInfo = ref<ServerConfigInfo | null>(null)
   const searchEnabled = ref(false)
@@ -68,6 +99,9 @@ export const useConfigStore = defineStore('config', () => {
     },
   })
 
+  const openCodeService = computed<OpenCodeService | null>(() => openCodeServiceOf(endpoint.value))
+  const isOpenCode = computed(() => openCodeService.value !== null)
+
   const configured = computed(() => {
     if (!isCloudflare() && !isTauri() && aiProvider.value === 'server') {
       return true
@@ -93,7 +127,11 @@ export const useConfigStore = defineStore('config', () => {
     const saved = await api.loadConfig()
     if (saved) {
       if (saved.endpoint) endpoint.value = saved.endpoint
+      if (saved.endpoint && !isOpenCodeEndpoint(saved.endpoint)) {
+        localStorage.setItem(CUSTOM_ENDPOINT_KEY, saved.endpoint)
+      }
       if (saved.api_key) apiKey.value = saved.api_key
+      presetKeys.value = { [isOpenCode.value ? 'opencode' : 'custom']: apiKey.value }
       model.value = saved.model
       maxTokens.value = typeof saved.max_tokens === 'number' ? saved.max_tokens : null
       tokenParameter.value = saved.token_parameter === 'max_completion_tokens' ? 'max_completion_tokens' : 'max_tokens'
@@ -152,34 +190,48 @@ export const useConfigStore = defineStore('config', () => {
     }
   }
 
+  /**
+   * Resolve the provider's model list. Keeps the historical `/v1` fallback for
+   * hand-typed endpoints, but never for OpenCode (whose base is already exact,
+   * so retrying would only produce a confusing `/v1/v1` request).
+   */
+  async function loadModelList(allowV1Fallback: boolean): Promise<ModelInfo[]> {
+    if (isCloudflare() && aiProvider.value === 'cf-free') {
+      return api.getModels({ endpoint: '', api_key: '', model: '' })
+    }
+    if (!isCloudflare() && !isTauri() && aiProvider.value === 'server') {
+      return api.getModels({ endpoint: '', api_key: '', model: '' })
+    }
+    const target = normalizeEndpoint(endpoint.value)
+    if (!target || !apiKey.value) throw new Error('Endpoint and API key are required')
+    const fetchAt = (value: string) =>
+      isCloudflare() && aiProvider.value === 'custom'
+        ? fetchModelsFromEndpoint(value, apiKey.value)
+        : api.getModels({ endpoint: value, api_key: apiKey.value, model: '' })
+    try {
+      return await fetchAt(target)
+    } catch (firstError) {
+      const candidate = allowV1Fallback && !isOpenCodeEndpoint(target) ? withV1Suffix(target) : null
+      if (!candidate) throw firstError
+      const list = await fetchAt(candidate)
+      endpoint.value = candidate
+      return list
+    }
+  }
+
   async function fetchModels() {
     loading.value = true
     try {
-      if (isCloudflare() && aiProvider.value === 'cf-free') {
-        models.value = await api.getModels({ endpoint: '', api_key: '', model: '' })
-        return
-      }
-      if (!isCloudflare() && !isTauri() && aiProvider.value === 'server') {
-        models.value = await api.getModels({ endpoint: '', api_key: '', model: '' })
-        return
-      }
-      endpoint.value = normalizeEndpoint(endpoint.value)
-      if (!endpoint.value || !apiKey.value) return
-      try {
-        if (isCloudflare() && aiProvider.value === 'custom') {
-          models.value = await fetchModelsFromEndpoint(endpoint.value, apiKey.value)
-        } else {
-          models.value = await api.getModels({ endpoint: endpoint.value, api_key: apiKey.value, model: '' })
-        }
-      } catch (firstError) {
-        const candidate = withV1Suffix(endpoint.value)
-        if (!candidate) throw firstError
-        if (isCloudflare() && aiProvider.value === 'custom') {
-          models.value = await fetchModelsFromEndpoint(candidate, apiKey.value)
-        } else {
-          models.value = await api.getModels({ endpoint: candidate, api_key: apiKey.value, model: '' })
-        }
-        endpoint.value = candidate
+      models.value = await loadModelList(true)
+      cacheModelCapabilities(models.value)
+      // Drop a selection the refreshed catalog no longer offers, but never
+      // reset a still-valid one.
+      if (
+        model.value &&
+        models.value.length > 0 &&
+        !models.value.some((entry) => entry.id === model.value)
+      ) {
+        model.value = ''
       }
     } catch (e: any) {
       throw new Error(e.message || String(e))
@@ -188,8 +240,104 @@ export const useConfigStore = defineStore('config', () => {
     }
   }
 
+  /**
+   * Remember which parameters each OpenCode model accepts, so a later
+   * generation does not send `temperature`/`reasoning_effort` to a model that
+   * rejects them (the OpenCode catalog marks 32 of 84 chat models this way).
+   */
+  function cacheModelCapabilities(list: ModelInfo[]) {
+    if (!isOpenCode.value) return
+    const service = openCodeService.value
+    const next: Record<string, ModelCap> = { ...modelCaps.value }
+    let changed = false
+    for (const model of list) {
+      const caps = model.capabilities
+      if (!caps) continue
+      const cap: ModelCap = {}
+      if (typeof caps.temperature === 'boolean') cap.temperature = caps.temperature
+      if (typeof caps.reasoning?.supported === 'boolean') cap.reasoning = caps.reasoning.supported
+      if (Array.isArray(caps.reasoning?.effort)) cap.efforts = caps.reasoning.effort
+      if (cap.temperature === undefined && cap.reasoning === undefined && !cap.efforts) continue
+      next[capKey(service, model.id)] = cap
+      changed = true
+    }
+    if (!changed) return
+    modelCaps.value = next
+    try {
+      localStorage.setItem(MODEL_CAPS_KEY, JSON.stringify(next))
+    } catch {
+      // A full quota only loses the optimisation, not the setting itself.
+    }
+  }
+
+  /**
+   * Cheap connectivity/auth check: lists models instead of sending study
+   * material to the provider. Returns the model count on success.
+   */
+  async function testConnection(): Promise<{ ok: boolean; count?: number; error?: string }> {
+    testingConnection.value = true
+    try {
+      // Same discovery path as "fetch models", so a missing `/v1` can still be
+      // corrected for hand-typed endpoints (OpenCode keeps its exact base).
+      const list = await loadModelList(true)
+      cacheModelCapabilities(list)
+      return { ok: true, count: list.length }
+    } catch (e: any) {
+      return { ok: false, error: e?.message || String(e) }
+    } finally {
+      testingConnection.value = false
+    }
+  }
+
+  function rememberCustomEndpoint() {
+    const current = endpoint.value.trim()
+    if (!current || isOpenCodeEndpoint(current)) return
+    localStorage.setItem(CUSTOM_ENDPOINT_KEY, current)
+  }
+
+  /** Keep the current key with its own preset instead of carrying it over. */
+  function stashApiKey() {
+    presetKeys.value = {
+      ...presetKeys.value,
+      [isOpenCode.value ? 'opencode' : 'custom']: apiKey.value,
+    }
+  }
+
+  /** Switch the custom-API card to OpenCode without losing the typed endpoint. */
+  function setOpenCodePreset() {
+    setOpenCodeService(openCodeService.value ?? 'zen')
+  }
+
+  /** Restore the last hand-typed endpoint and its key, if any. */
+  function setCustomPreset() {
+    if (!isOpenCode.value) return
+    stashApiKey()
+    const remembered = localStorage.getItem(CUSTOM_ENDPOINT_KEY)
+    endpoint.value = remembered ?? ''
+    apiKey.value = presetKeys.value.custom ?? ''
+    model.value = ''
+    models.value = []
+  }
+
+  function setOpenCodeService(service: OpenCodeService) {
+    const target = openCodeBaseFor(service)
+    if (target === endpoint.value) return
+    if (!isOpenCode.value) {
+      rememberCustomEndpoint()
+      stashApiKey()
+      endpoint.value = target
+      apiKey.value = presetKeys.value.opencode ?? ''
+    } else {
+      endpoint.value = target
+    }
+    model.value = ''
+    models.value = []
+  }
+
   async function save() {
     localStorage.setItem('exameow_ai_provider', aiProvider.value)
+    rememberCustomEndpoint()
+    stashApiKey()
     if (!isCloudflare() && !isTauri() && aiProvider.value === 'server') {
       // Server-provided AI needs no key, but web-search settings still need to persist.
       const existing = await api.loadConfig()
@@ -200,6 +348,7 @@ export const useConfigStore = defineStore('config', () => {
     await api.saveConfig(buildConfig())
   }
 
+  /** What the user chose; this is the shape that gets persisted. */
   function buildConfig(): AIConfig {
     return {
       endpoint: endpoint.value,
@@ -215,6 +364,29 @@ export const useConfigStore = defineStore('config', () => {
       timeout_seconds: timeoutSeconds.value ?? undefined,
       search: buildSearchConfig(),
     }
+  }
+
+  /**
+   * User intent plus the selected model's capability limits. Only used to build
+   * requests; saving keeps the intent so switching models/providers does not
+   * erase the user's temperature or reasoning choice.
+   */
+  function effectiveConfig(): AIConfig {
+    const config = buildConfig()
+    if (!isOpenCode.value) return config
+    const capability = modelCaps.value[capKey(openCodeService.value, model.value)]
+    if (!capability) return config
+    if (capability.temperature === false) config.omit_temperature = true
+    if (capability.reasoning === false) {
+      config.reasoning_effort = undefined
+    } else if (
+      config.reasoning_effort &&
+      capability.efforts &&
+      !capability.efforts.includes(config.reasoning_effort)
+    ) {
+      config.reasoning_effort = undefined
+    }
+    return config
   }
 
   function buildSearchConfig(): SearchConfig {
@@ -274,9 +446,9 @@ export const useConfigStore = defineStore('config', () => {
 
   function getConfig(): AIConfig {
     if (!isCloudflare() && !isTauri() && aiProvider.value === 'server') {
-      return { ...buildConfig(), endpoint: '', api_key: '' }
+      return { ...effectiveConfig(), endpoint: '', api_key: '' }
     }
-    return buildConfig()
+    return effectiveConfig()
   }
 
   function setProvider(provider: AIProvider) {
@@ -303,9 +475,12 @@ export const useConfigStore = defineStore('config', () => {
     timeoutSeconds,
     models,
     loading,
+    testingConnection,
     configured,
     aiProvider,
     serverInfo,
+    openCodeService,
+    isOpenCode,
     searchEnabled,
     searchProvider,
     searchApiKey,
@@ -321,6 +496,10 @@ export const useConfigStore = defineStore('config', () => {
     fetchConfigured,
     loadSaved,
     fetchModels,
+    testConnection,
+    setOpenCodePreset,
+    setCustomPreset,
+    setOpenCodeService,
     save,
     getConfig,
     getSearchConfig,

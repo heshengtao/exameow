@@ -333,12 +333,17 @@ const BRAND_TOKENS = new Set([
   'exameow', 'tavily', 'deepseek', 'openai', 'cloudflare', 'github', 'jina', 'appimage',
   'mcp', 'cli', 'api', 'url', 'key', 'model', 'ai', 'ocr', 'json', 'http', 'https',
   'csv', 'xlsx', 'pdf', 'docx', 'pptx', 'html', 'epub', 'odt',
+  // OpenCode product names stay untranslated by design.
+  'opencode', 'zen',
 ])
 const ACRONYM_RE = /^[A-Z0-9]{2,6}$/
 export function looksLikeBrandTerm(value) {
   const text = String(value ?? '').trim()
   if (!text || text.length > 24) return false
   if (!/^[\x20-\x7e]+$/.test(text)) return false // non-ASCII: a real translation
+  // Product names like "OpenCode Go" contain a generic word (`Go`) but are
+  // still brands; match them as a whole before splitting into tokens.
+  if (/^opencode(?:\s+(?:zen|go))?$/i.test(text)) return true
   const tokens = text.split(/[\s/+,·—-]+/).filter(Boolean)
   if (tokens.length === 0 || tokens.length > 3) return false
   return tokens.every((token) => {
