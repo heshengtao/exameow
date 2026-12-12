@@ -45,3 +45,36 @@ fn decode_or_reject(
     }
     Ok(cow.into_owned())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn utf8_bom_is_stripped_and_turkish_kept() {
+        let mut bytes = vec![0xEF, 0xBB, 0xBF];
+        bytes.extend_from_slice("İÇERİK: ışık şiddeti çok yüksek".as_bytes());
+        let text = read_text_from_bytes(&bytes).unwrap();
+        assert_eq!(text, "İÇERİK: ışık şiddeti çok yüksek");
+        assert!(!text.starts_with('\u{feff}'));
+    }
+
+    /// Valid UTF-8 must never go through a lossy decode.
+    #[test]
+    fn valid_utf8_turkish_is_byte_exact() {
+        let source = "ÇĞİÖŞÜ çğıöşü — Işık, İstanbul.";
+        let decoded = read_text_from_bytes(source.as_bytes()).unwrap();
+        assert_eq!(decoded, source);
+        assert!(!decoded.contains('\u{FFFD}'));
+    }
+
+    #[test]
+    fn utf16le_turkish_is_decoded_without_loss() {
+        let source = "Türkçe Özet — ışık şiddeti";
+        let mut bytes = vec![0xFF, 0xFE];
+        for unit in source.encode_utf16() {
+            bytes.extend_from_slice(&unit.to_le_bytes());
+        }
+        assert_eq!(read_text_from_bytes(&bytes).unwrap(), source);
+    }
+}

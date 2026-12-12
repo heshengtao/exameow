@@ -1,5 +1,5 @@
 import type { Question } from './types'
-export type Locale = 'zh' | 'zh-TW' | 'en' | 'ja' | 'ko' | 'es' | 'fr' | 'de' | 'ru' | 'ar'
+export type Locale = 'zh' | 'zh-TW' | 'en' | 'ja' | 'ko' | 'es' | 'fr' | 'de' | 'ru' | 'ar' | 'tr'
 
 /**
  * CSV / XLSX / Word 导出用词表(单一事实来源)。
@@ -288,12 +288,38 @@ export const EXPORT_LABELS: Record<Locale, ExportLabels> = {
       hard: 'صعب',
     },
   },
+  'tr': {
+    headers: {
+      stem: 'Soru',
+      type: 'Tür',
+      optionPrefix: 'Seçenek ',
+      answer: 'Cevap',
+      analysis: 'Açıklama',
+      subject: 'Ders',
+      chapter: 'Ünite',
+      difficulty: 'Zorluk',
+    },
+    required: ' (zorunlu)',
+    keep: ' (silme)',
+    types: {
+      single_choice: 'Tek Doğru Seçenekli',
+      multi_choice: 'Çoktan Seçmeli',
+      true_false: 'Doğru/Yanlış',
+      fill_blank: 'Boşluk Doldurma',
+      short_answer: 'Açık Uçlu',
+    },
+    difficulties: {
+      easy: 'Kolay',
+      medium: 'Orta',
+      hard: 'Zor',
+    },
+  },
 }
 
 /**
- * 把外部传入的 locale 字符串收敛到受支持的 10 种语言之一。
+ * 把外部传入的 locale 字符串收敛到受支持的语言之一。
  * 未知值一律回退中文,保证老客户端/手写请求不会拿到空表头。
- * 顺带兼容 `fr-FR`、`ru_RU`、`ZH-CN` 这类带地区或大小写变体的写法。
+ * 顺带兼容 `fr-FR`、`ru_RU`、`ZH-CN`、`tr-TR` 这类带地区或大小写变体的写法。
  */
 export function normalizeLocale(raw: string | null | undefined): Locale {
   if (!raw) return 'zh'

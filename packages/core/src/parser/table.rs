@@ -23,3 +23,27 @@ pub(crate) fn rows_to_markdown(rows: &[Vec<String>]) -> String {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clean_cell_keeps_turkish_letters() {
+        assert_eq!(clean_cell("  Türkçe   ışık\nşiddeti "), "Türkçe ışık şiddeti");
+        assert_eq!(clean_cell("İÇERİK|Özet"), "İÇERİK\\|Özet");
+        // Multi-byte characters are never split by whitespace collapsing.
+        assert_eq!(clean_cell("ÇĞ İÖ ŞÜ"), "ÇĞ İÖ ŞÜ");
+    }
+
+    #[test]
+    fn rows_to_markdown_preserves_turkish_values() {
+        let rows = vec![
+            vec!["Soru".to_string(), "Tür".to_string()],
+            vec!["Işık nedir?".to_string(), "Tek Doğru Seçenekli".to_string()],
+        ];
+        let markdown = rows_to_markdown(&rows);
+        assert!(markdown.contains("| Soru | Tür |"));
+        assert!(markdown.contains("| Işık nedir? | Tek Doğru Seçenekli |"));
+    }
+}

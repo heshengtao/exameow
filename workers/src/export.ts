@@ -15,8 +15,12 @@ function answerLetter(answer: string, options: string[]): string {
 
 function trueFalseAnswer(answer: string): string {
   const a = answer.trim()
-  if (['对', '正确', '√', '是', 'true', 'True', 'TRUE'].includes(a)) return '√'
-  if (['错', '错误', '×', '否', 'false', 'False', 'FALSE'].includes(a)) return '×'
+  if (['对', '正确', '√', '是', 'true', 'True', 'TRUE', 'doğru', 'Doğru', 'DOĞRU'].includes(a)) return '√'
+  if (
+    ['错', '错误', '×', '否', 'false', 'False', 'FALSE', 'yanlış', 'Yanlış', 'YANLIŞ'].includes(a)
+  ) {
+    return '×'
+  }
   return a
 }
 

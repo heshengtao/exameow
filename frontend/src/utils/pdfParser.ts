@@ -21,6 +21,26 @@ function normalizeCompatChars(s: string): string {
   return s.replace(/[\u2E80-\u2EFF\u2F00-\u2FDF\uF900-\uFAFF]/g, (ch) => ch.normalize('NFKC'))
 }
 
+/**
+ * Re-join words that a PDF line break hyphenated ("kelime-\nsonu" arrives as
+ * "kelime- sonu" because text items are joined with a space).
+ *
+ * Only lowercase→lowercase joins are collapsed, mirroring the Rust parser
+ * (`packages/core/src/parser/pdf.rs`): compounds with a capitalised second half
+ * ("Türk- Alman"), list dashes ("- madde") and paragraphs are left untouched.
+ */
+function joinHyphenatedWords(text: string): string {
+  let out = text
+  // Two passes are enough for the rare three-line hyphenation chain, and the
+  // loop stops as soon as nothing changes.
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = out.replace(/(\p{Ll})[-\u2010]\s+(\p{Ll})/gu, '$1$2')
+    if (next === out) break
+    out = next
+  }
+  return out
+}
+
 // page.getTextContent() 内部对 ReadableStream 做 for-await 迭代，
 // 旧版 WKWebView 不支持 ReadableStream 异步迭代器（TypeError），
 // 这里改用 streamTextContent() + getReader() 手动消费，兼容性更好。
@@ -38,11 +58,13 @@ async function getPageText(page: any): Promise<string> {
     reader.releaseLock()
   }
   return normalizeCompatChars(
-    items
-      .map((item: any) => item.str)
-      .join(' ')
-      .replace(/\s+/g, ' ')
-      .trim()
+    joinHyphenatedWords(
+      items
+        .map((item: any) => item.str)
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+    )
   )
 }
 

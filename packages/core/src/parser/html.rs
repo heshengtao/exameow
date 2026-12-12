@@ -108,6 +108,20 @@ fn decode_numeric_entities(s: &str) -> String {
 fn decode_entities(s: &str) -> String {
     decode_numeric_entities(s)
         .replace("&nbsp;", " ")
+        // Named entities Turkish HTML commonly uses instead of raw letters.
+        .replace("&Ccedil;", "Ç")
+        .replace("&ccedil;", "ç")
+        .replace("&Gbreve;", "Ğ")
+        .replace("&gbreve;", "ğ")
+        .replace("&Idot;", "İ")
+        .replace("&imath;", "ı")
+        .replace("&inodot;", "ı")
+        .replace("&Ouml;", "Ö")
+        .replace("&ouml;", "ö")
+        .replace("&Scedil;", "Ş")
+        .replace("&scedil;", "ş")
+        .replace("&Uuml;", "Ü")
+        .replace("&uuml;", "ü")
         .replace("&lt;", "<")
         .replace("&gt;", ">")
         .replace("&quot;", "\"")
@@ -134,4 +148,35 @@ fn collapse_whitespace(s: &str) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keeps_raw_turkish_text() {
+        let html = "<html><body><p>ÇĞİÖŞÜ çğıöşü — Işık, İstanbul.</p></body></html>";
+        let text = strip_html(html);
+        assert!(text.contains("ÇĞİÖŞÜ çğıöşü — Işık, İstanbul."), "got: {text}");
+        // No transliteration to ASCII.
+        assert!(!text.contains("Cgiosu"));
+    }
+
+    #[test]
+    fn decodes_turkish_named_and_numeric_entities() {
+        let html =
+            "<p>T&uuml;rk&ccedil;e &Idot;stanbul &#x15F;eker &#350; &Gbreve; &i&nbsp;b</p>";
+        let text = strip_html(html);
+        assert!(text.contains("Türkçe İstanbul şeker Ş Ğ"), "got: {text}");
+        assert!(text.contains("i b"));
+    }
+
+    #[test]
+    fn multibyte_text_around_tags_is_not_split() {
+        // Byte-offset scanning in find_ci/tags_to_text must stay on char boundaries.
+        let html = "<div>Türkçe</div><span>ğı</span><td>İÖ</td>";
+        let text = strip_html(html);
+        assert_eq!(text, "Türkçe\nğı İÖ");
+    }
 }

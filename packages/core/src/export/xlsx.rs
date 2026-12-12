@@ -100,8 +100,11 @@ fn answer_letter(answer: &str, options: &[String]) -> String {
 
 fn true_false_answer(answer: &str) -> &str {
     match answer.trim() {
-        "对" | "正确" | "√" | "是" | "true" | "True" | "TRUE" => "√",
-        "错" | "错误" | "×" | "否" | "false" | "False" | "FALSE" => "×",
+        "对" | "正确" | "√" | "是" | "true" | "True" | "TRUE"
+        // Turkish: "Doğru" / "Yanlış" (any of the three casings a bank can hold)
+        | "doğru" | "Doğru" | "DOĞRU" => "√",
+        "错" | "错误" | "×" | "否" | "false" | "False" | "FALSE"
+        | "yanlış" | "Yanlış" | "YANLIŞ" => "×",
         _ => answer,
     }
 }
@@ -343,4 +346,22 @@ fn generate_xlsx(questions: &[Question], locale: &str) -> Result<Vec<u8>, CoreEr
         .finish()
         .map_err(|e| CoreError::Export(format!("zip finalize error: {e}")))?;
     Ok(result.into_inner())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::true_false_answer;
+
+    #[test]
+    fn turkish_true_false_answers_map_to_symbols() {
+        assert_eq!(true_false_answer("Doğru"), "√");
+        assert_eq!(true_false_answer("doğru"), "√");
+        assert_eq!(true_false_answer("DOĞRU"), "√");
+        assert_eq!(true_false_answer("Yanlış"), "×");
+        assert_eq!(true_false_answer("yanlış"), "×");
+        // Existing languages keep their behaviour.
+        assert_eq!(true_false_answer("TRUE"), "√");
+        assert_eq!(true_false_answer("否"), "×");
+        assert_eq!(true_false_answer("belirsiz"), "belirsiz");
+    }
 }

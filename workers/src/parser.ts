@@ -43,7 +43,20 @@ export async function parseFile(
 }
 
 function decodeUtf8(data: ArrayBuffer): string {
-  return new TextDecoder('utf-8', { fatal: false, ignoreBOM: true }).decode(data)
+  // Notepad and Excel on Windows can save plain text as UTF-16 ("Unicode").
+  // Without this the file decodes as NUL-separated garbage — including any
+  // Turkish text. Contents inside ZIP containers stay UTF-8 regardless.
+  const bytes = new Uint8Array(data)
+  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
+    return new TextDecoder('utf-16le', { fatal: false, ignoreBOM: true }).decode(bytes.subarray(2))
+  }
+  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
+    return new TextDecoder('utf-16be', { fatal: false, ignoreBOM: true }).decode(bytes.subarray(2))
+  }
+  // ignoreBOM: true keeps the BOM as U+FEFF, so drop it explicitly; a leading
+  // BOM must never reach the prompt or the header-matching code.
+  const text = new TextDecoder('utf-8', { fatal: false, ignoreBOM: true }).decode(data)
+  return text.startsWith('\uFEFF') ? text.slice(1) : text
 }
 
 // --- HTML ---

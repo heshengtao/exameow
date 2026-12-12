@@ -92,7 +92,9 @@ function detectColumnTypeFromQA(stem: string, answer: string, hasOptions: boolea
     }
     return ST
   }
-  const judgeKeys = ['对', '错', '√', '×', '正确', '错误', 'true', 'false', '是', '否']
+  // `doğru`/`yanlış` are compared lowercased below, so a bank exported in
+  // Turkish ("Doğru"/"Yanlış") is still recognised as a true/false question.
+  const judgeKeys = ['对', '错', '√', '×', '正确', '错误', 'true', 'false', '是', '否', 'doğru', 'yanlış']
   if (judgeKeys.some(k => answer.trim().replace(/[.。]/g, '') === k || answer.trim().toLowerCase() === k)) {
     return TF
   }
@@ -466,16 +468,18 @@ export function parseWithMapping(
 
 function detectXlsxFormat(headers: string[]): boolean {
   if (headers.length < 11) return false
-  const checks = [
-    normalize(headers[0] ?? '').includes('题干'),
-    normalize(headers[1] ?? '').includes('题型'),
-    normalize(headers[10] ?? '').includes('答案') || normalize(headers[10] ?? '').includes('正确'),
-  ]
-  return checks.filter(Boolean).length >= 2
+  // Recognize our own export layout in any supported locale instead of looking
+  // for Chinese header words: `headerRole` knows every locale's vocabulary
+  // (Soru/Tür/Cevap, Question/Type/Answer, 题干/题型/正确答案 …).
+  const roles = new Set(headers.slice(0, 15).map((header) => headerRole(header)))
+  return roles.has('stem') && roles.has('type') && roles.has('answer')
 }
 
 export function analyzeCSV(text: string): ImportAnalysis | null {
-  const rows = parseCSVText(text).filter(r => r.some(c => c.trim() !== ''))
+  // Our own CSV exports start with a UTF-8 BOM (Excel needs it to detect
+  // UTF-8). Strip it before parsing so the first header cell still matches the
+  // header vocabulary byte-for-byte.
+  const rows = parseCSVText(text.replace(/^\uFEFF/, '')).filter(r => r.some(c => c.trim() !== ''))
   if (rows.length === 0) return null
   if (rows.length < 2 && !isCanonicalHeaderlessRow(rows[0] ?? [])) return null
   return analyzeRows(rows, false)

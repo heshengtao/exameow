@@ -253,6 +253,25 @@ export const WORD_COPY: Record<Locale, WordCopy> = {
     fontEastAsia: 'SimSun',
     rtl: true,
   },
+  tr: {
+    paperSuffix: 'Soru Kitapçığı',
+    keySuffix: 'Cevap Anahtarı',
+    info: { name: 'Ad Soyad', department: 'Sınıf', date: 'Tarih', score: 'Puan' },
+    answer: 'Cevap: ',
+    analysis: 'Açıklama: ',
+    sectionIndex: ['1', '2', '3', '4', '5', '6'],
+    sectionSep: '. ',
+    // Turkish uses the singular after a numeral ("5 soru"), so both plural
+    // categories share one form.
+    sectionCount: same(' ({n} soru)'),
+    perScore: same(' (her biri {n} puan)'),
+    totalCount: same('Toplam {n} soru'),
+    typeCount: '{type} ×{n}',
+    dateLocale: 'tr-TR',
+    fontLatin: LATIN,
+    fontEastAsia: 'SimSun',
+    rtl: false,
+  },
 }
 
 const SECTION_ORDER = ['single_choice', 'multi_choice', 'fill_blank', 'true_false', 'short_answer']

@@ -120,7 +120,9 @@ fn test_export_csv_localized_headers_and_labels() {
     // 法语:表头与题型/难度都应本地化
     let mut buf = Vec::new();
     exameow_core::export::export_csv_to_writer(&questions, &mut buf, "fr").unwrap();
+    assert!(buf.starts_with(exameow_core::export::UTF8_BOM), "CSV 缺少 UTF-8 BOM");
     let fr = String::from_utf8(buf).unwrap();
+    let fr = fr.trim_start_matches('\u{feff}');
     assert!(fr.starts_with("Énoncé,Type,Option A"), "fr 表头异常: {}", &fr[..80]);
     assert!(fr.contains("Choix unique"), "fr 题型未本地化");
     assert!(fr.contains("Difficile"), "fr 难度未本地化");
@@ -129,6 +131,7 @@ fn test_export_csv_localized_headers_and_labels() {
     let mut buf = Vec::new();
     exameow_core::export::export_csv_to_writer(&questions, &mut buf, "ru").unwrap();
     let ru = String::from_utf8(buf).unwrap();
+    let ru = ru.trim_start_matches('\u{feff}');
     assert!(ru.starts_with("Вопрос,Тип,Вариант A"), "ru 表头异常: {}", &ru[..80]);
     assert!(ru.contains("Одиночный выбор"), "ru 题型未本地化");
 
@@ -136,6 +139,7 @@ fn test_export_csv_localized_headers_and_labels() {
     let mut buf = Vec::new();
     exameow_core::export::export_csv_to_writer(&questions, &mut buf, "xx-YY").unwrap();
     let fallback = String::from_utf8(buf).unwrap();
+    let fallback = fallback.trim_start_matches('\u{feff}');
     assert!(fallback.starts_with("题干,题型,选项A"), "回落行为异常");
 }
 
@@ -154,4 +158,64 @@ fn test_export_xlsx_uses_localized_headers() {
     assert!(shared.contains("><t>Frage (erforderlich)</t>"), "de XLSX 缺少本地化表头");
     assert!(shared.contains("><t>Einzelauswahl</t>"), "de XLSX 题型未本地化");
     assert!(shared.contains("><t>Schwer</t>"), "de XLSX 难度未本地化");
+}
+
+fn turkish_questions() -> Vec<Question> {
+    vec![Question {
+        id: "q1".to_string(),
+        qtype: QuestionType::SingleChoice,
+        stem: "İÇERİK: ışık şiddeti nedir?".to_string(),
+        options: vec!["Şık A".to_string(), "Güçlü ğ".to_string()],
+        answer: "A".to_string(),
+        analysis: "Açıklama çok önemli.".to_string(),
+        ai_analysis: None,
+        score: None,
+        subject: Some("Fizik".to_string()),
+        chapter: Some("Ünite 1".to_string()),
+        difficulty: Some(Difficulty::Medium),
+        media: None,
+    }]
+}
+
+#[test]
+fn test_export_xlsx_turkish_headers() {
+    let data = export_xlsx_to_writer(&turkish_questions(), "tr-TR").unwrap();
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(data)).unwrap();
+    let mut shared = String::new();
+    use std::io::Read;
+    archive
+        .by_name("xl/sharedStrings.xml")
+        .unwrap()
+        .read_to_string(&mut shared)
+        .unwrap();
+
+    assert!(shared.contains("><t>Soru (zorunlu)</t>"), "tr XLSX 缺少 Soru 表头");
+    assert!(shared.contains("><t>Tür (zorunlu)</t>"), "tr XLSX 缺少 Tür 表头");
+    assert!(shared.contains("><t>Seçenek A</t>"), "tr XLSX 缺少 Seçenek 列");
+    assert!(shared.contains("><t>Tek Doğru Seçenekli</t>"), "tr XLSX 题型未本地化");
+    assert!(shared.contains("><t>Orta</t>"), "tr XLSX 难度未本地化");
+    assert!(shared.contains("İÇERİK: ışık şiddeti nedir?"), "tr XLSX 内容被改写");
+}
+
+/// Export → import round trip: the Turkish CSV written by the exporter must be
+/// readable by the parser, BOM included, with every Turkish character intact.
+#[test]
+fn test_turkish_csv_round_trip_keeps_characters() {
+    let dir = std::env::temp_dir();
+    let path = dir.join("exameow_tr_roundtrip.csv");
+    let path_str = path.to_str().unwrap();
+    export_csv(&turkish_questions(), path_str, "tr").unwrap();
+
+    let raw = std::fs::read(&path).unwrap();
+    assert!(raw.starts_with(exameow_core::export::UTF8_BOM));
+
+    let text = exameow_core::parser::extract_csv(path_str).unwrap();
+    // Table parser must not transliterate or drop Turkish letters.
+    assert!(text.contains("İÇERİK: ışık şiddeti nedir?"), "Turkish stem lost: {text}");
+    assert!(text.contains("Şık A"));
+    assert!(text.contains("Açıklama çok önemli."));
+    assert!(text.contains("Tek Doğru Seçenekli"));
+    assert!(!text.contains('\u{feff}'), "BOM leaked into parsed text");
+
+    std::fs::remove_file(&path).ok();
 }

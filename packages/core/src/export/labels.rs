@@ -66,8 +66,48 @@ impl ExportLabels {
     }
 }
 
+/// Turkish table. Exported headers must stay byte-identical to the frontend
+/// (`utils/exportLabels.ts`) and Workers (`workers/src/exportLabels.ts`) copies,
+/// otherwise an exported file cannot be read back by the importer.
+fn turkish_labels() -> ExportLabels {
+    ExportLabels {
+        stem: "Soru",
+        qtype: "Tür",
+        option_prefix: "Seçenek ",
+        answer: "Cevap",
+        analysis: "Açıklama",
+        subject: "Ders",
+        chapter: "Ünite",
+        difficulty: "Zorluk",
+        required: " (zorunlu)",
+        keep: " (silme)",
+        types: [
+            "Tek Doğru Seçenekli",
+            "Çoktan Seçmeli",
+            "Doğru/Yanlış",
+            "Boşluk Doldurma",
+            "Açık Uçlu",
+        ],
+        difficulties: ["Kolay", "Orta", "Zor"],
+    }
+}
+
+/// `true` for `tr`, `tr-TR`, `TR_tr`, … (any region/variant spelling).
+fn is_turkish_locale(locale: &str) -> bool {
+    let primary = locale
+        .split(['-', '_'])
+        .next()
+        .unwrap_or(locale)
+        .trim();
+    primary.eq_ignore_ascii_case("tr")
+}
+
 /// 取某语言的导出词表;未知语言回落到中文(与历史行为一致)。
 pub fn labels_for(locale: &str) -> ExportLabels {
+    let locale = locale.trim();
+    if is_turkish_locale(locale) {
+        return turkish_labels();
+    }
     match locale {
         "zh" => ExportLabels {
             stem: "题干",
@@ -240,5 +280,79 @@ pub fn difficulty_index(difficulty: &str) -> usize {
         "easy" => DIFF_EASY,
         "hard" => DIFF_HARD,
         _ => DIFF_MEDIUM,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Full acceptance of `tr` / `tr-TR` aliases, and the exact Turkish words.
+    #[test]
+    fn turkish_csv_header_row() {
+        for locale in ["tr", "tr-TR", "TR", "tr_TR"] {
+            let labels = labels_for(locale);
+            assert_eq!(
+                labels.header_row(),
+                vec![
+                    "Soru", "Tür", "Seçenek A", "Seçenek B", "Seçenek C", "Seçenek D",
+                    "Seçenek E", "Seçenek F", "Seçenek G", "Seçenek H", "Cevap",
+                    "Açıklama", "Ders", "Ünite", "Zorluk",
+                ],
+                "locale {locale}"
+            );
+        }
+    }
+
+    #[test]
+    fn turkish_xlsx_header_row() {
+        let labels = labels_for("tr");
+        assert_eq!(
+            labels.xlsx_header_row(),
+            vec![
+                "Soru (zorunlu)",
+                "Tür (zorunlu)",
+                "Seçenek A",
+                "Seçenek B",
+                "Seçenek C",
+                "Seçenek D",
+                "Seçenek E",
+                "Seçenek F",
+                "Seçenek G",
+                "Seçenek H",
+                "Cevap\n (zorunlu)",
+                "Açıklama\n (silme)",
+                "Ders",
+                "Ünite\n (silme)",
+                "Zorluk",
+            ]
+        );
+    }
+
+    #[test]
+    fn turkish_type_and_difficulty_labels() {
+        let labels = labels_for("tr");
+        assert_eq!(type_label(&labels, TYPE_SINGLE), "Tek Doğru Seçenekli");
+        assert_eq!(type_label(&labels, TYPE_MULTI), "Çoktan Seçmeli");
+        assert_eq!(type_label(&labels, TYPE_TRUE_FALSE), "Doğru/Yanlış");
+        assert_eq!(type_label(&labels, TYPE_FILL_BLANK), "Boşluk Doldurma");
+        assert_eq!(type_label(&labels, TYPE_SHORT_ANSWER), "Açık Uçlu");
+        assert_eq!(difficulty_label(&labels, DIFF_EASY), "Kolay");
+        assert_eq!(difficulty_label(&labels, DIFF_MEDIUM), "Orta");
+        assert_eq!(difficulty_label(&labels, DIFF_HARD), "Zor");
+    }
+
+    /// Adding a locale must not disturb the existing ten.
+    #[test]
+    fn existing_locales_keep_their_headers() {
+        assert_eq!(labels_for("zh").header_row()[0], "题干");
+        assert_eq!(labels_for("zh-TW").header_row()[0], "題幹");
+        assert_eq!(labels_for("en").header_row()[2], "Option A");
+        assert_eq!(labels_for("ru").header_row()[0], "Вопрос");
+        assert_eq!(labels_for("ar").header_row()[0], "نص السؤال");
+        // Unknown locales still fall back to Chinese, and "tr" must not be
+        // produced by a locale that merely starts with "t".
+        assert_eq!(labels_for("xx-YY").header_row()[0], "题干");
+        assert_eq!(labels_for("th").header_row()[0], "题干");
     }
 }

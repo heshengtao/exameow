@@ -91,3 +91,52 @@ pub fn parse_file(path: &str) -> Result<String, ParserError> {
         FileFormat::Epub => extract_epub(path),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Turkish file names must keep working: the extension lookup is the only
+    /// place the path is inspected, and no name is slugified or transliterated.
+    #[test]
+    fn turkish_file_names_resolve_to_the_right_format() {
+        fn kind(format: &FileFormat) -> &'static str {
+            match format {
+                FileFormat::PlainText => "plain",
+                FileFormat::Docx => "docx",
+                FileFormat::Pdf => "pdf",
+                FileFormat::Odt => "odt",
+                FileFormat::Pptx => "pptx",
+                FileFormat::Csv => "csv",
+                FileFormat::Excel => "excel",
+                FileFormat::Html => "html",
+                FileFormat::Epub => "epub",
+            }
+        }
+
+        for (path, expected) in [
+            ("Türkçe Özet.pdf", "pdf"),
+            ("İÇERİK.DOCX", "docx"),
+            ("Ders Notu — Çalışma.PPTX", "pptx"),
+            ("ş/ğ/ı notlar.CSV", "csv"),
+            ("Işık Tablosu.xlsx", "excel"),
+            ("Özet.ODT", "odt"),
+            ("Kitap.epub", "epub"),
+            ("Sayfa.HTML", "html"),
+            ("Şablon.ods", "excel"),
+        ] {
+            let format = FileFormat::from_extension(path).unwrap();
+            assert_eq!(kind(&format), expected, "{path} resolved incorrectly");
+        }
+    }
+
+    #[test]
+    fn name_without_extension_falls_back_to_plain_text() {
+        for path in ["Türkçe Özet", "İÇERİK.özet", "C:\\Kullanıcı\\ışık\\dosya"] {
+            assert!(matches!(
+                FileFormat::from_extension(path),
+                Ok(FileFormat::PlainText)
+            ));
+        }
+    }
+}

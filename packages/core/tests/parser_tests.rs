@@ -1,4 +1,4 @@
-use exameow_core::parser::{extract_csv, extract_epub, extract_excel, extract_html, extract_odt, extract_pptx, extract_txt, FileFormat, ParserError};
+use exameow_core::parser::{extract_csv, extract_epub, extract_excel, extract_html, extract_odt, extract_pdf, extract_pptx, extract_txt, FileFormat, ParserError};
 
 #[test]
 fn test_extract_txt() {
@@ -212,6 +212,27 @@ fn test_extract_epub_spine_order() {
     let alpha = text.find("Alpha chapter").unwrap();
     assert!(beta < alpha, "spine order (c2 before c1) must be respected");
     let _ = std::fs::remove_file(&path);
+}
+
+/// End-to-end Turkish PDF extraction: `tests/fixtures/turkish.pdf` is a real
+/// browser-printed PDF (embedded TrueType font, ToUnicode map) containing all
+/// twelve Turkish-specific letters. Extraction must be lossless — no
+/// transliteration to ASCII, no replacement characters.
+#[test]
+fn test_extract_pdf_preserves_turkish_characters() {
+    let text = extract_pdf("tests/fixtures/turkish.pdf").unwrap();
+
+    for ch in ['ç', 'Ç', 'ğ', 'Ğ', 'ı', 'İ', 'ö', 'Ö', 'ş', 'Ş', 'ü', 'Ü'] {
+        assert!(text.contains(ch), "Turkish letter {ch:?} was lost: {text:?}");
+    }
+    assert!(!text.contains('\u{FFFD}'), "replacement character in extracted text");
+
+    // Uppercase/lowercase dotted and dotless i must stay distinct.
+    assert!(text.contains("İSTANBUL"), "İSTANBUL missing");
+    assert!(text.contains("IŞIK"), "IŞIK missing");
+    assert!(text.contains("ışık"), "lowercase ışık missing");
+    assert!(text.contains("Öğrenciler"), "Öğrenciler missing");
+    assert!(text.contains("12.12.2026"), "Turkish date missing");
 }
 
 #[test]

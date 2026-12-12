@@ -1,3 +1,5 @@
+import { turkishLower } from './turkish'
+
 /**
  * Fill-in-the-blank (填空题) answer matching.
  *
@@ -23,9 +25,7 @@ const CJK = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\u3040-\u30FF\uAC00-\uD7AF]
 
 /** Presentation-normalised form of a fill-in answer. Empty string means "no answer". */
 export function normalizeFillBlank(text: string | null | undefined): string {
-  return toHalfWidth(String(text ?? ''))
-    .trim()
-    .toLowerCase()
+  return turkishLower(toHalfWidth(String(text ?? '')).trim())
     .replace(/\s+/g, ' ')
     .replace(TRAILING_PUNCTUATION, '')
     .trim()

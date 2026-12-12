@@ -1,3 +1,5 @@
+import { turkishLower } from './turkish'
+
 /**
  * True/false (判断题) answer handling.
  *
@@ -15,7 +17,7 @@
  * prompt already asks for, so export mappings keep working unchanged.
  */
 
-const TRUE_ALIASES = ['A', '√', '对', '正确', 'TRUE', 'T', '是', 'YES', 'Y', '1'] as const
+const TRUE_ALIASES = ['a', '√', '对', '正确', 'true', 't', '是', 'yes', 'y', '1', 'doğru'] as const
 
 /** Characters that flip the meaning of a longer alias: "不正确", "不对", "没有正确". */
 const NEGATIONS = /[不非错没]/
@@ -37,13 +39,13 @@ const NEGATIONS = /[不非错没]/
 export function isTrueAnswer(answer: string | null | undefined): boolean {
   const raw = (answer ?? '').trim()
   if (!raw) return false
-  const upper = raw.toUpperCase()
+  const folded = turkishLower(raw)
   return TRUE_ALIASES.some((alias) => {
-    const v = alias.toUpperCase()
-    if (upper === v) return true
+    const v = turkishLower(alias)
+    if (folded === v) return true
     if (v.length < 2) return false
-    if (!upper.includes(v)) return false
-    return !NEGATIONS.test(upper.split(v).join(''))
+    if (!folded.includes(v)) return false
+    return !NEGATIONS.test(folded.split(v).join(''))
   })
 }
 
