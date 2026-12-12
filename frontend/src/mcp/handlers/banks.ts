@@ -1,5 +1,6 @@
 import type { QuestionBank } from '@exameow/shared'
 import { usePracticeStore } from '@/stores/practice'
+import { matchesQuery } from '@/utils/turkish'
 import { McpToolError, registerMcpTool } from '../registry'
 import {
   argNumber,
@@ -80,7 +81,7 @@ export function registerBankTools(): void {
 
   registerMcpTool('search_bank_questions', (args) => {
     const practice = usePracticeStore()
-    const query = argString(args, 'query', true)!.toLowerCase()
+    const query = argString(args, 'query', true)!
     const limit = argNumber(args, 'limit', 20, 1, 200)
     const onlyBank = argString(args, 'bank_id')
     const banks = onlyBank
@@ -96,7 +97,7 @@ export function registerBankTools(): void {
 
     for (const bank of banks) {
       for (const question of bank.questions) {
-        if (!question.stem.toLowerCase().includes(query)) continue
+        if (!matchesQuery(question.stem, query)) continue
         results.push({
           bank_id: bank.id,
           bank_name: bank.name,

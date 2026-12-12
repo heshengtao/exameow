@@ -4,6 +4,7 @@ import { useI18nStore } from '@/stores/i18n'
 import type { QuestionBank, QuestionType } from '@exameow/shared'
 import type { PracticeFilterComparison } from '@/utils/practiceFilter'
 import { groupChapters } from '@/utils/chapters'
+import { localeCollator } from '@/utils/intl'
 import BaseMultiSelect from '@/components/common/BaseMultiSelect.vue'
 import { UNMARKED_DIFFICULTY, type PracticeDifficulty } from '@/utils/practiceFilter'
 
@@ -38,6 +39,7 @@ const typeOptions = computed(() => {
 })
 
 const subjectOptions = computed(() => [...new Set(props.bank.questions.flatMap(q => q.subject ? [q.subject] : []))]
+  .sort(localeCollator(i18n.locale).compare)
   .map(value => ({ value, label: value })))
 
 const chapterGroups = computed(() => groupChapters(props.bank.questions))

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { ChevronDownIcon } from '@heroicons/vue/24/outline'
+import { matchesQuery } from '@/utils/turkish'
 
 export interface ComboboxOption {
   value: string
@@ -19,11 +20,9 @@ const open = ref(false)
 const root = ref<HTMLElement | null>(null)
 
 const filtered = computed(() => {
-  const q = props.modelValue.trim().toLowerCase()
+  const q = props.modelValue.trim()
   if (!q) return props.options
-  return props.options.filter(
-    (o) => o.label.toLowerCase().includes(q) || o.value.toLowerCase().includes(q),
-  )
+  return props.options.filter((o) => matchesQuery(o.label, q) || matchesQuery(o.value, q))
 })
 
 function onInput(e: Event) {

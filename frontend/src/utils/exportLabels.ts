@@ -288,6 +288,32 @@ export const EXPORT_LABELS: Record<Locale, ExportLabels> = {
       hard: 'صعب',
     },
   },
+  'tr': {
+    headers: {
+      stem: 'Soru',
+      type: 'Tür',
+      optionPrefix: 'Seçenek ',
+      answer: 'Cevap',
+      analysis: 'Açıklama',
+      subject: 'Ders',
+      chapter: 'Ünite',
+      difficulty: 'Zorluk',
+    },
+    required: ' (zorunlu)',
+    keep: ' (silme)',
+    types: {
+      single_choice: 'Tek Doğru Seçenekli',
+      multi_choice: 'Çoktan Seçmeli',
+      true_false: 'Doğru/Yanlış',
+      fill_blank: 'Boşluk Doldurma',
+      short_answer: 'Açık Uçlu',
+    },
+    difficulties: {
+      easy: 'Kolay',
+      medium: 'Orta',
+      hard: 'Zor',
+    },
+  },
 }
 
 /** 完整 15 列表头:题干、题型、选项 A–H、正确答案、解析、学科、章节、难度 */

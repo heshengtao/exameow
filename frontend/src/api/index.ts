@@ -230,9 +230,9 @@ export const api = {
     return tauriApi.captureScreen(x, y, w, h, force)
   },
 
-  async createRecordWindows(): Promise<void> {
+  async createRecordWindows(titles?: { overlay?: string; float?: string }): Promise<void> {
     if (!isTauri()) throw new Error('Not available on this platform')
-    return tauriApi.createRecordWindows()
+    return tauriApi.createRecordWindows(titles)
   },
 
   async closeRecordWindows(): Promise<void> {

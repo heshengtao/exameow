@@ -6,6 +6,8 @@ import { usePracticeStore } from '@/stores/practice'
 import { useConfigStore } from '@/stores/config'
 import { api } from '@/api'
 import { isCloudflare } from '@/utils/platform'
+import { languageName } from '@/utils/aiClient'
+import { localizeError } from '@/utils/errorMessages'
 import { searchQuestions, type MatchScope, type SearchHit } from '@/utils/questionSearch'
 import { useSearchSettings, getSearchSettings } from '@/composables/useSearchSettings'
 import type { AnswerResult, QuestionType } from '@exameow/shared'
@@ -94,7 +96,7 @@ async function askAI() {
   aiError.value = ''
   aiResult.value = null
   abortController = new AbortController()
-  const language = i18n.locale === 'zh' ? 'Chinese' : 'English'
+  const language = languageName(i18n.locale)
   try {
     const config = configStore.getConfig()
     if (isCloudflare() && configStore.aiProvider === 'custom') {
@@ -104,7 +106,7 @@ async function askAI() {
       aiResult.value = await api.answerQuestion(q, language, config, abortController.signal)
     }
   } catch (e: any) {
-    if (e?.name !== 'AbortError') aiError.value = e?.message || String(e)
+    if (e?.name !== 'AbortError') aiError.value = localizeError(e?.message || String(e), i18n.t)
   } finally {
     aiLoading.value = false
     abortController = null

@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useI18nStore } from '@/stores/i18n'
 import { addFileInputs, removeFileInput, clearFileInputs, fileInputsRef, fileNamesRef } from '@/stores/fileInput'
 import { isMobileDevice } from '@/utils/platform'
+import { formatDate, formatTime } from '@/utils/intl'
 import { DocumentArrowUpIcon, DocumentTextIcon, CameraIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 
 const i18n = useI18nStore()
@@ -59,10 +60,10 @@ async function pick() {
     const result: any = await openFn({
       multiple: true,
       filters: [
-        { name: 'Documents', extensions: DOC_EXTENSIONS },
-        { name: 'Images', extensions: IMAGE_EXTENSIONS },
-        { name: 'Text & Code', extensions: CODE_EXTENSIONS },
-        { name: 'All Files', extensions: ['*'] },
+        { name: i18n.t('dialogFilterDocuments'), extensions: DOC_EXTENSIONS },
+        { name: i18n.t('dialogFilterImages'), extensions: IMAGE_EXTENSIONS },
+        { name: i18n.t('dialogFilterTextCode'), extensions: CODE_EXTENSIONS },
+        { name: i18n.t('dialogFilterAllFiles'), extensions: ['*'] },
       ],
     })
     console.log('[FileUploader] open result:', typeof result, result)
@@ -98,8 +99,8 @@ function onCameraChange(event: Event) {
   if (!file) return
   input.value = ''
   const now = new Date()
-  const dateStr = now.toLocaleDateString(i18n.locale === 'zh' ? 'zh-CN' : 'en-US', { year: 'numeric', month: '2-digit', day: '2-digit' })
-  const timeStr = now.toLocaleTimeString(i18n.locale === 'zh' ? 'zh-CN' : 'en-US', { hour: '2-digit', minute: '2-digit' })
+  const dateStr = formatDate(now, i18n.locale)
+  const timeStr = formatTime(now, i18n.locale)
   const ext = file.name.split('.').pop() || 'jpg'
   const name = `${i18n.t('genTakePhoto')} ${dateStr} ${timeStr}.${ext}`
   const photoFile = new File([file], name, { type: file.type })

@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useI18nStore } from '@/stores/i18n'
 import { useWrongQuestionsStore } from '@/stores/wrongQuestions'
+import { formatDate as formatLocaleDate } from '@/utils/intl'
 import { exportBank, type BankExportFormat } from '@/composables/useBankExport'
 import type { QuestionBank } from '@exameow/shared'
 import {
@@ -104,10 +105,7 @@ const sourceLabel = (source: string): string => {
   return i18n.t('practiceSourceImport')
 }
 
-const formatDate = (ts: number): string => {
-  const d = new Date(ts)
-  return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`
-}
+const formatDate = (ts: number): string => formatLocaleDate(ts, i18n.locale)
 
 const typeCounts = (bank: QuestionBank) => {
   const counts: Record<string, number> = {}
@@ -182,7 +180,7 @@ async function handleDownloadTemplate() {
 
       try {
         const mod: any = await import('@tauri-apps/plugin-dialog')
-        const path = await mod.save({ defaultPath: filename, filters: [{ name: 'Excel File', extensions: ['xlsx'] }] })
+        const path = await mod.save({ defaultPath: filename, filters: [{ name: i18n.t('practiceImportExcel'), extensions: ['xlsx'] }] })
         if (path === null) {
           return
         }

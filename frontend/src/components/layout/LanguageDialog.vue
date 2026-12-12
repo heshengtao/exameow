@@ -34,8 +34,8 @@ function select(code: Locale) {
             <LanguageIcon class="w-5 h-5" />
           </div>
           <div>
-            <h3 class="text-title-md font-bold tracking-tight">Language / 语言</h3>
-            <p class="text-label-sm" style="color: rgb(var(--md-on-surface-variant));">Select Interface Language</p>
+            <h3 class="text-title-md font-bold tracking-tight">{{ i18n.t('settingsLanguage') }}</h3>
+            <p class="text-label-sm" style="color: rgb(var(--md-on-surface-variant));">{{ i18n.t('interfaceLanguageHint') }}</p>
           </div>
         </div>
         <button

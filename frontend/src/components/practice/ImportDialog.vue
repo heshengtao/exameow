@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { useI18nStore } from '@/stores/i18n'
 import { usePracticeStore } from '@/stores/practice'
 import { groupChapters } from '@/utils/chapters'
+import { EXPORT_LABELS } from '@/utils/exportLabels'
 import ColumnMapper from '@/components/practice/ColumnMapper.vue'
 import type { ColumnMapping } from '@/utils/importParser'
 import {
@@ -41,14 +42,8 @@ const previewHeaders = computed(() => {
 const previewData = computed(() => {
   const qs = practiceStore.importPreview
   if (!qs) return []
+  const typeLabels = EXPORT_LABELS[i18n.locale]?.types ?? EXPORT_LABELS.en.types
   return qs.slice(0, 5).map(q => {
-    const typeLabels: Record<string, string> = {
-      single_choice: '单选',
-      multi_choice: '多选',
-      true_false: '判断',
-      fill_blank: '填空',
-      short_answer: '简答',
-    }
     return {
       type: typeLabels[q.type] ?? q.type,
       stem: q.stem.length > 40 ? q.stem.slice(0, 40) + '...' : q.stem,
@@ -67,7 +62,7 @@ async function handleFileSelect(e: Event) {
 
   const ext = file.name.split('.').pop()?.toLowerCase()
   if (ext !== 'csv' && ext !== 'xlsx' && ext !== 'xls') {
-    parseError.value = 'Unsupported file type'
+    parseError.value = i18n.t('practiceImportFail')
     return
   }
 

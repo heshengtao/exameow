@@ -266,6 +266,28 @@ export const TEMPLATE_COPY: Record<Locale, TemplateCopy> = {
       chapter: 'الفصل الأول: الأساسيات',
     },
   },
+  tr: {
+    headers: {
+      stem: 'Soru',
+      type: 'Tür',
+      options: optionHeaders('Seçenek ', ''),
+      answer: 'Cevap',
+      analysis: 'Açıklama',
+      subject: 'Ders',
+      chapter: 'Ünite',
+      difficulty: 'Zorluk',
+      stemImage: 'Soru görseli',
+      optionImages: optionHeaders('Seçenek ', ' görseli'),
+    },
+    sample: {
+      typeValue: 'Tek Doğru Seçenekli',
+      stem: 'Exameow hangi tür AI API protokolünü kullanır?',
+      optionA: 'OpenAI uyumlu API',
+      optionB: 'WebSocket',
+      analysis: 'Exameow, OpenAI biçimindeki tüm API\'lerle ve OpenAI uyumlu her sağlayıcıyla çalışır.',
+      chapter: '1. Ünite Temeller',
+    },
+  },
 }
 
 export const TEMPLATE_LOCALES = Object.keys(TEMPLATE_COPY) as Locale[]

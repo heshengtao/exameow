@@ -134,7 +134,7 @@ function isCorrect(idx: number): boolean {
               {{ hasBegun ? i18n.t('searchScreenRecordResume') : i18n.t('searchScreenRecordStart') }}
             </p>
             <p v-if="!hasBegun" class="text-[11px] mt-1" style="color: var(--fg2);">
-              先调整录制框，再点击开始
+              {{ i18n.t('searchAdjustFrameHint') }}
             </p>
           </div>
         </div>
@@ -175,7 +175,7 @@ function isCorrect(idx: number): boolean {
             <XMarkIcon class="w-5 h-5" />
           </div>
           <p class="text-[13px] text-center" style="color: rgb(var(--md-error));">
-            OCR 初始化失败
+            {{ i18n.t('ocrInitFailed') }}
           </p>
           <p class="text-[11px] text-center px-2" style="color: var(--fg2);">
             {{ store.ocrError }}

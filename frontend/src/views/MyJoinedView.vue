@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18nStore } from '@/stores/i18n'
+import { formatDateTime } from '@/utils/intl'
 import { useJoinedStore } from '@/stores/joined'
 import type { JoinedRecord } from '@/stores/joined'
 import { ArrowLeftIcon, TrashIcon, CheckCircleIcon, XCircleIcon, ClockIcon } from '@heroicons/vue/24/outline'
@@ -33,7 +34,7 @@ function gradedCounts(rec: JoinedRecord) {
 }
 
 function fmtTime(ts: number): string {
-  return new Date(ts).toLocaleString()
+  return formatDateTime(ts, i18n.locale)
 }
 </script>
 

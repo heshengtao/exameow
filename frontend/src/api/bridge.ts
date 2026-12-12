@@ -335,8 +335,11 @@ export const tauriApi = {
     return new Uint8Array(res)
   },
 
-  async createRecordWindows(): Promise<void> {
-    return invoke<void>('create_record_windows')
+  async createRecordWindows(titles?: { overlay?: string; float?: string }): Promise<void> {
+    return invoke<void>('create_record_windows', {
+      overlayTitle: titles?.overlay,
+      floatTitle: titles?.float,
+    })
   },
 
   async closeRecordWindows(): Promise<void> {

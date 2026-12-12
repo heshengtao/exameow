@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18nStore } from '@/stores/i18n'
 import { usePracticeHistoryStore } from '@/stores/practiceHistory'
+import { formatDate } from '@/utils/intl'
 import { ArrowLeftIcon, FireIcon, CheckCircleIcon, CalendarDaysIcon, Squares2X2Icon } from '@heroicons/vue/24/outline'
 
 const router = useRouter()
@@ -68,7 +69,7 @@ const monthLabels = computed(() => {
     if (m !== lastMonth) {
       labels.push({
         col: i,
-        text: new Date(week[0]!.key + 'T00:00:00').toLocaleString(i18n.locale === 'zh' ? 'zh-CN' : 'en-US', { month: 'short' }),
+        text: formatDate(week[0]!.key + 'T00:00:00', i18n.locale, { month: 'short' }),
       })
       lastMonth = m
     }
@@ -132,7 +133,7 @@ const trendPoints = computed(() => {
     const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`
     const day = history.days[key]
     out.push({
-      label: `${cursor.getMonth() + 1}/${cursor.getDate()}`,
+      label: formatDate(cursor, i18n.locale, { month: '2-digit', day: '2-digit' }),
       value:
         trendMode.value === 'count'
           ? (day?.total ?? 0)

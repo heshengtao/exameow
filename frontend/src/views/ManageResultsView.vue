@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18nStore } from '@/stores/i18n'
+import { formatDateTime } from '@/utils/intl'
 import { fetchResults, RelayError, examMediaUrl } from '@/api/relay'
 import type { ExamResultEntry, ExamResultsResponse, Question } from '@exameow/shared'
 import QuestionImages from '@/components/practice/QuestionImages.vue'
@@ -78,7 +79,7 @@ function answerFor(r: ExamResultEntry, q: Question): string {
 }
 
 function fmtTime(ts: number): string {
-  return new Date(ts).toLocaleString()
+  return formatDateTime(ts, i18n.locale)
 }
 
 function fmtDuration(sec: number): string {

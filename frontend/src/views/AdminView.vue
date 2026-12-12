@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18nStore } from '@/stores/i18n'
+import { formatDateTime } from '@/utils/intl'
 import {
   adminFetchReports,
   adminDeleteExam,
@@ -103,7 +104,7 @@ async function handleRestore(code: string) {
 }
 
 function fmtTime(ts: number): string {
-  return new Date(ts).toLocaleString()
+  return formatDateTime(ts, i18n.locale)
 }
 
 onMounted(() => {

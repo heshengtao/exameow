@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useI18nStore } from '@/stores/i18n'
+import { matchesQuery } from '@/utils/turkish'
 import { ChevronDownIcon, CheckIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
 
 export interface MultiSelectOption {
@@ -45,9 +46,9 @@ const triggerText = computed(() => {
 })
 
 const filtered = computed(() => {
-  const q = query.value.trim().toLowerCase()
+  const q = query.value.trim()
   if (!q) return props.options
-  return props.options.filter((o) => o.label.toLowerCase().includes(q))
+  return props.options.filter((o) => matchesQuery(o.label, q))
 })
 
 function isChecked(v: any): boolean {

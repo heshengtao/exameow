@@ -164,7 +164,7 @@ export async function exportBank(bank: QuestionBank, format: BankExportFormat): 
   if (format === 'word') {
     try {
       const files = await saveWordDocuments(bank.name, bank.questions)
-      return { ok: true, path: files.join('、') }
+      return { ok: true, path: files.join(', ') }
     } catch (e: any) {
       return { ok: false, error: String(e?.message ?? e) }
     }

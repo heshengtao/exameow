@@ -76,6 +76,9 @@ const interactive = computed(() => {
 
 const optionLabels = 'ABCDEFGH'.split('')
 
+/** CJK typography uses the full-width colon; every other locale uses ":". */
+const colon = computed(() => (i18n.locale === 'zh' || i18n.locale === 'zh-TW' ? '：' : ':'))
+
 const correctAnswerSet = computed(() => {
   if (props.question.type === 'true_false') {
     // Must mirror the practice store's grading (`utils/trueFalseAnswer`),
@@ -109,9 +112,8 @@ const typeLabel = computed(() => {
 })
 
 const trueFalseOptions = computed(() => {
-  const locale = i18n.locale
-  const trueLabel = locale === 'zh' ? '对 (True)' : locale === 'zh-TW' ? '對 (True)' : locale === 'ja' ? '正しい (True)' : locale === 'ko' ? '참 (True)' : locale === 'es' ? 'Verdadero (True)' : locale === 'fr' ? 'Vrai (True)' : locale === 'de' ? 'Richtig (True)' : locale === 'ru' ? 'Верно (True)' : 'True'
-  const falseLabel = locale === 'zh' ? '错 (False)' : locale === 'zh-TW' ? '錯 (False)' : locale === 'ja' ? '誤り (False)' : locale === 'ko' ? '거짓 (False)' : locale === 'es' ? 'Falso (False)' : locale === 'fr' ? 'Faux (False)' : locale === 'de' ? 'Falsch (False)' : locale === 'ru' ? 'Неверно (False)' : 'False'
+  const trueLabel = i18n.t('trueFalseTrueLabel')
+  const falseLabel = i18n.t('trueFalseFalseLabel')
   return [
     { label: `A. ${trueLabel}`, value: 'A' },
     { label: `B. ${falseLabel}`, value: 'B' },
@@ -488,7 +490,7 @@ function getBadgeStyle(opt: string) {
           <MarkdownText inline :text="question.answer" />
         </div>
         <div v-if="question.analysis" class="mt-2 text-sm" :style="{ color: 'rgb(var(--md-on-surface-variant))' }">
-          <span class="text-label-sm">{{ i18n.t('practiceReviewAnalysis') }}：</span><MarkdownText :text="question.analysis" />
+          <span class="text-label-sm">{{ i18n.t('practiceReviewAnalysis') }}{{ colon }}</span><MarkdownText :text="question.analysis" />
         </div>
       </div>
 
@@ -518,10 +520,10 @@ function getBadgeStyle(opt: string) {
           <MarkdownText inline :text="question.answer" />
         </div>
         <div v-if="question.analysis" class="mt-2 text-sm" :style="{ color: 'rgb(var(--md-on-surface-variant))' }">
-          <span class="text-label-sm">{{ i18n.t('practiceReviewAnalysis') }}：</span><MarkdownText :text="question.analysis" />
+          <span class="text-label-sm">{{ i18n.t('practiceReviewAnalysis') }}{{ colon }}</span><MarkdownText :text="question.analysis" />
         </div>
         <div v-if="aiFeedback" class="mt-2 text-sm" :style="{ color: 'rgb(var(--md-on-surface-variant))' }">
-          <span class="text-label-sm">{{ i18n.t('practiceAiFeedback') }}：</span><MarkdownText :text="aiFeedback" />
+          <span class="text-label-sm">{{ i18n.t('practiceAiFeedback') }}{{ colon }}</span><MarkdownText :text="aiFeedback" />
         </div>
       </div>
 
@@ -550,7 +552,7 @@ function getBadgeStyle(opt: string) {
           <MarkdownText inline :text="question.answer" />
         </div>
         <div v-if="question.analysis" class="mt-2 text-sm" :style="{ color: 'rgb(var(--md-on-surface-variant))' }">
-          <span class="text-label-sm">{{ i18n.t('practiceReviewAnalysis') }}：</span><MarkdownText :text="question.analysis" />
+          <span class="text-label-sm">{{ i18n.t('practiceReviewAnalysis') }}{{ colon }}</span><MarkdownText :text="question.analysis" />
         </div>
       </div>
     </div>
@@ -572,7 +574,7 @@ function getBadgeStyle(opt: string) {
     <!-- Analysis for choice types (flashcard preview or submitted) -->
     <div v-if="showFlashcardPreview && isChoiceType && question.analysis" class="mt-3">
       <div class="px-3 py-2.5 rounded-xl text-sm" :style="{ backgroundColor: 'rgb(var(--md-surface-container-low))', color: 'rgb(var(--md-on-surface-variant))' }">
-        <span class="text-label-sm mr-2" :style="{ color: 'rgb(var(--md-on-surface-variant))' }">{{ i18n.t('practiceReviewAnalysis') }}：</span>
+        <span class="text-label-sm mr-2" :style="{ color: 'rgb(var(--md-on-surface-variant))' }">{{ i18n.t('practiceReviewAnalysis') }}{{ colon }}</span>
         <MarkdownText :text="question.analysis" />
       </div>
     </div>
@@ -580,7 +582,7 @@ function getBadgeStyle(opt: string) {
     <!-- Analysis for choice types (normal submitted) -->
     <div v-if="submitted && question.analysis && !showFlashcardPreview" class="mt-3">
       <div class="px-3 py-2.5 rounded-xl text-sm" :style="{ backgroundColor: 'rgb(var(--md-surface-container-low))', color: 'rgb(var(--md-on-surface-variant))' }">
-        <span class="text-label-sm mr-2" :style="{ color: 'rgb(var(--md-on-surface-variant))' }">{{ i18n.t('practiceReviewAnalysis') }}：</span>
+        <span class="text-label-sm mr-2" :style="{ color: 'rgb(var(--md-on-surface-variant))' }">{{ i18n.t('practiceReviewAnalysis') }}{{ colon }}</span>
         <MarkdownText :text="question.analysis" />
       </div>
     </div>

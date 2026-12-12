@@ -6,6 +6,7 @@ import { SUPPORTED_LOCALES } from '@/i18n/locales'
 import { useTheme, type Theme, type AccentColor } from '@/composables/useTheme'
 import { useDesktopUpdater } from '@/composables/useDesktopUpdater'
 import { isTauri, isMobileDevice, isDesktopTauri } from '@/utils/platform'
+import { localizeError } from '@/utils/errorMessages'
 import BaseSelect from '@/components/common/BaseSelect.vue'
 import {
   ArrowLeftIcon,
@@ -136,7 +137,7 @@ async function handleOtaCheck() {
         <!-- Pixel Live UI Preview Widget -->
         <div class="p-4 sm:p-5 rounded-[28px] border border-[rgb(var(--md-outline-variant)/0.3)] bg-[rgb(var(--md-surface-container))] mb-5 overflow-hidden transition-all duration-300 shadow-inner">
           <div class="text-[11px] font-bold uppercase tracking-widest mb-3 text-center" style="color: rgb(var(--md-on-surface-variant))">
-            ✨ Material You Live Preview
+            {{ i18n.t('settingsLivePreview') }}
           </div>
           <div class="flex flex-wrap items-center justify-center gap-3">
             <button class="btn-filled !h-9 text-xs !px-4 gap-1.5 shadow-sm pointer-events-none">
@@ -241,7 +242,7 @@ async function handleOtaCheck() {
           <template v-else-if="updater.stage.value === 'upToDate'">{{ i18n.t('updateUpToDate') }}</template>
           <template v-else-if="updater.stage.value === 'failed'">
             <span style="color: rgb(var(--md-error))">{{ i18n.t('updateFailed') }}</span>
-            <span v-if="updater.error.value" class="block text-xs mt-1 break-all">{{ updater.error.value }}</span>
+            <span v-if="updater.error.value" class="block text-xs mt-1 break-all">{{ localizeError(updater.error.value, i18n.t) }}</span>
           </template>
         </div>
       </div>

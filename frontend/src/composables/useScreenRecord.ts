@@ -4,6 +4,7 @@ import { recognizeImage, preloadOcr } from '@/utils/ocr'
 import { searchQuestions, decideScanResult } from '@/utils/questionSearch'
 import { getSearchSettings } from '@/composables/useSearchSettings'
 import { usePracticeStore } from '@/stores/practice'
+import { useI18nStore } from '@/stores/i18n'
 import { isAndroid, isMacOS } from '@/utils/platform'
 
 type TimerHandle = ReturnType<typeof setInterval> | null
@@ -192,6 +193,7 @@ function stopTimer() {
 
 export function useScreenRecord() {
   const store = useScreenRecordStore()
+  const i18n = useI18nStore()
 
   // ===== Android (mobile) side: native plugin drives capture; the webview
   // receives cropped JPEG frames over a Channel and pushes results back =====
@@ -280,7 +282,10 @@ export function useScreenRecord() {
       }
     }
 
-    await api.createRecordWindows()
+    await api.createRecordWindows({
+      overlay: i18n.t('recordOverlayTitle'),
+      float: i18n.t('answerOverlayTitle'),
+    })
   }
 
   // ===== Answer-float window side (capture loop lives here: this window is

@@ -10,6 +10,8 @@ import { api } from '@/api'
 import { isCloudflare } from '@/utils/platform'
 import { getResumedPracticeSettings, matchPracticeFilter, reconcileMockConfig, reconcileMockTypeCounts } from '@/utils/practiceFilter'
 import { buildSearchQuery, searchWithCache } from '@/utils/webSearch'
+import { languageName } from '@/utils/aiClient'
+import { localizeError } from '@/utils/errorMessages'
 import type { JudgeResult, ExplainResult, WebSearchResult } from '@exameow/shared'
 import { useSwipeNavigation } from '@/composables/useSwipeNavigation'
 import type { PracticeMode, MockExamConfig, WrongSort, PracticeFilter, QuestionType } from '@exameow/shared'
@@ -522,7 +524,7 @@ async function handleAiExplain() {
   aiExplainError.value = null
   const controller = new AbortController()
   explainAbort = controller
-  const language = i18n.locale === 'zh' ? 'Chinese' : 'English'
+  const language = languageName(i18n.locale)
   const qIndex = practiceStore.session?.currentIndex
   const q = item.question
   const optionsText = q.options.length
@@ -563,7 +565,7 @@ async function handleAiExplain() {
     if (practiceStore.session?.currentIndex !== qIndex) return
     practiceStore.saveAiAnalysis(q.id, result.explanation)
   } catch (e: any) {
-    if (e?.name !== 'AbortError') aiExplainError.value = e?.message || String(e)
+    if (e?.name !== 'AbortError') aiExplainError.value = localizeError(e?.message || String(e), i18n.t)
   } finally {
     if (explainAbort === controller) {
       aiExplaining.value = false
@@ -632,7 +634,7 @@ async function handleAiJudge() {
   aiJudgeError.value = null
   aiFeedback.value = null
   judgeAbort = new AbortController()
-  const language = i18n.locale === 'zh' ? 'Chinese' : 'English'
+  const language = languageName(i18n.locale)
   const qIndex = practiceStore.session?.currentIndex
   const q = item.question
   const params = {
@@ -655,7 +657,7 @@ async function handleAiJudge() {
     aiFeedback.value = result.feedback
     applyGrade(result.correct)
   } catch (e: any) {
-    if (e?.name !== 'AbortError') aiJudgeError.value = e?.message || String(e)
+    if (e?.name !== 'AbortError') aiJudgeError.value = localizeError(e?.message || String(e), i18n.t)
   } finally {
     aiJudging.value = false
     judgeAbort = null

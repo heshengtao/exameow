@@ -2,6 +2,7 @@
 import { useExamStore } from '@/stores/exam'
 import { useI18nStore } from '@/stores/i18n'
 import { SUPPORTED_LOCALES } from '@/i18n/locales'
+import { localeTag } from '@/utils/intl'
 import { QuestionType, Difficulty } from '@exameow/shared'
 import BaseSelect from '@/components/common/BaseSelect.vue'
 import BaseSwitch from '@/components/common/BaseSwitch.vue'
@@ -103,7 +104,7 @@ function toggleType(type: QuestionType) {
           <BaseSelect
             :model-value="store.language"
             :options="SUPPORTED_LOCALES.map(l => ({
-              value: l.code === 'zh' ? 'zh-CN' : l.code === 'en' ? 'en-US' : l.code,
+              value: localeTag(l.code),
               label: l.nativeName
             }))"
             class="[&>button]:!pl-10 [&>button]:!rounded-xl"

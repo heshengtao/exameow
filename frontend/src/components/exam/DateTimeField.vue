@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useI18nStore } from '@/stores/i18n'
+import { formatDate, formatDateTime, firstDayOfWeek } from '@/utils/intl'
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon } from '@heroicons/vue/24/outline'
 
 const model = defineModel<string>({ required: true })
@@ -27,7 +28,7 @@ function commit(d: Date) {
 
 const displayText = computed(() => {
   const d = parseModel()
-  return d.toLocaleString(i18n.locale === 'zh' ? 'zh-CN' : 'en-US', {
+  return formatDateTime(d, i18n.locale, {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
@@ -36,23 +37,23 @@ const displayText = computed(() => {
 })
 
 const monthLabel = computed(() =>
-  new Date(viewYear.value, viewMonth.value, 1).toLocaleString(i18n.locale === 'zh' ? 'zh-CN' : 'en-US', {
+  formatDate(new Date(viewYear.value, viewMonth.value, 1), i18n.locale, {
     year: 'numeric',
     month: 'long',
   }),
 )
 
 const weekDays = computed(() => {
-  const mondayFirst = i18n.locale === 'zh'
+  const mondayFirst = firstDayOfWeek(i18n.locale) === 1
   const base = mondayFirst ? [1, 2, 3, 4, 5, 6, 0] : [0, 1, 2, 3, 4, 5, 6]
   return base.map((dow) =>
-    new Date(2024, 0, dow === 0 ? 7 : dow).toLocaleString(i18n.locale === 'zh' ? 'zh-CN' : 'en-US', { weekday: 'short' }),
+    formatDate(new Date(2024, 0, dow === 0 ? 7 : dow), i18n.locale, { weekday: 'short' }),
   )
 })
 
 const cells = computed(() => {
   const first = new Date(viewYear.value, viewMonth.value, 1)
-  const mondayFirst = i18n.locale === 'zh'
+  const mondayFirst = firstDayOfWeek(i18n.locale) === 1
   const lead = mondayFirst ? (first.getDay() + 6) % 7 : first.getDay()
   const days = new Date(viewYear.value, viewMonth.value + 1, 0).getDate()
   const list: (number | null)[] = Array(lead).fill(null)

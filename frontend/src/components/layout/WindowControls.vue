@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 import { getCurrentWindow } from '@tauri-apps/api/window'
+import { useI18nStore } from '@/stores/i18n'
 
+const i18n = useI18nStore()
 const isMaximized = ref(false)
 const appWindow = getCurrentWindow()
 
@@ -24,7 +26,7 @@ onUnmounted(() => {
     <button
       class="window-control-btn"
       @click="appWindow.minimize()"
-      :title="'Minimize'"
+      :title="i18n.t('windowMinimize')"
       :style="{ color: 'rgb(var(--md-on-surface-variant))' }"
     >
       <svg width="11" height="11" viewBox="0 0 11 11">
@@ -34,7 +36,7 @@ onUnmounted(() => {
     <button
       class="window-control-btn"
       @click="appWindow.toggleMaximize()"
-      :title="isMaximized ? 'Restore' : 'Maximize'"
+      :title="isMaximized ? i18n.t('windowRestore') : i18n.t('windowMaximize')"
       :style="{ color: 'rgb(var(--md-on-surface-variant))' }"
     >
       <svg v-if="isMaximized" width="11" height="11" viewBox="0 0 11 11">
@@ -48,7 +50,7 @@ onUnmounted(() => {
     <button
       class="window-control-btn window-control-close"
       @click="appWindow.close()"
-      :title="'Close'"
+      :title="i18n.t('windowClose')"
       :style="{ color: 'rgb(var(--md-on-surface-variant))' }"
     >
       <svg width="11" height="11" viewBox="0 0 11 11">

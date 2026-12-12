@@ -160,7 +160,7 @@ const headerStyle = {
           <button
             class="btn-icon"
             @click="showLanguageDialog = true"
-            title="Language / 语言"
+            :title="i18n.t('settingsLanguage')"
             :style="{ color: 'rgb(var(--md-on-surface-variant))' }"
           >
             <LanguageIcon class="w-5 h-5" />

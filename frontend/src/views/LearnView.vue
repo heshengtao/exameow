@@ -5,6 +5,7 @@ import { useI18nStore } from '@/stores/i18n'
 import { useConfigStore } from '@/stores/config'
 import { usePracticeStore } from '@/stores/practice'
 import { useLearnStore } from '@/stores/learn'
+import { localizeError } from '@/utils/errorMessages'
 import ChatBubble from '@/components/learn/ChatBubble.vue'
 import ChatComposer from '@/components/learn/ChatComposer.vue'
 import ScratchPad from '@/components/common/ScratchPad.vue'
@@ -30,7 +31,7 @@ const SEARCH_TIP_KEY = 'exameow-learn-search-tip-dismissed'
 const visibleMessages = computed(() => learn.messages.filter((m) => !m.hidden))
 const notConfigured = computed(() => !configStore.configured)
 const errorMessage = computed(() =>
-  learn.error && learn.error !== 'not-configured' ? learn.error : '',
+  learn.error && learn.error !== 'not-configured' ? localizeError(learn.error, i18n.t) : '',
 )
 const progressText = computed(() =>
   i18n.t('practiceProgress', { c: learn.progress.current, t: learn.progress.total }),

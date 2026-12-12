@@ -208,7 +208,7 @@ function isCorrect(idx: number): boolean {
 
         <div class="flex-1 min-h-0 overflow-y-auto">
           <div v-if="store.ocrError" class="card-outlined p-4 text-center">
-            <p class="text-body-md" :style="{ color: 'rgb(var(--md-error))' }">OCR 初始化失败</p>
+            <p class="text-body-md" :style="{ color: 'rgb(var(--md-error))' }">{{ i18n.t('ocrInitFailed') }}</p>
             <p class="text-body-sm mt-1" style="color: rgb(var(--md-on-surface-variant));">{{ store.ocrError }}</p>
           </div>
 

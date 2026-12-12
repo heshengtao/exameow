@@ -2,6 +2,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18nStore } from '@/stores/i18n'
+import { formatDateTime } from '@/utils/intl'
 import { fetchExam, submitExam, reportExam, RelayError, examMediaUrl } from '@/api/relay'
 import QuestionImages from '@/components/practice/QuestionImages.vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
@@ -220,7 +221,7 @@ async function loadExam() {
     if (e instanceof RelayError) {
       if (e.code === 'not_started') {
         errorKey.value = 'not_started'
-        if (e.startAt) notStartedTime.value = new Date(e.startAt).toLocaleString()
+        if (e.startAt) notStartedTime.value = formatDateTime(e.startAt, i18n.locale)
       }
       else if (e.code === 'ended') errorKey.value = 'ended'
       else if (e.code === 'reported') errorKey.value = 'reported'

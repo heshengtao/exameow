@@ -71,20 +71,20 @@ type HeaderRole =
 
 const COPIES = Object.values(TEMPLATE_COPY)
 
-const STEM_KEYS = new Set<string>(['题目', '题', 'stem', 'question', 'title', '内容', 'q'])
-const TYPE_KEYS = new Set<string>(['类型', 'type', 'qt', '种类'])
-const ANSWER_KEYS = new Set<string>(['答案', '正确', 'answer', 'ans', '标准', 'key'])
-const ANALYSIS_KEYS = new Set<string>(['解析', '分析', 'analysis', 'explanation', '详解', '解释'])
-const SUBJECT_KEYS = new Set<string>(['学科', '科目', '课程', 'subject', 'course', 'discipline'])
-const CHAPTER_KEYS = new Set<string>(['章节', 'chapter', 'unit', '模块'])
+const STEM_KEYS = new Set<string>(['题目', '题', 'stem', 'question', 'title', '内容', 'q', 'soru', 'sorumetni', 'sorutexti'])
+const TYPE_KEYS = new Set<string>(['类型', 'type', 'qt', '种类', 'sorutürü', 'sorutipi'])
+const ANSWER_KEYS = new Set<string>(['答案', '正确', 'answer', 'ans', '标准', 'key', 'cevap', 'doğrucevap'])
+const ANALYSIS_KEYS = new Set<string>(['解析', '分析', 'analysis', 'explanation', '详解', '解释', 'açıklama', 'çözüm'])
+const SUBJECT_KEYS = new Set<string>(['学科', '科目', '课程', 'subject', 'course', 'discipline', 'ders'])
+const CHAPTER_KEYS = new Set<string>(['章节', 'chapter', 'unit', '模块', 'ünite', 'bölüm', 'konu'])
 const DIFFICULTY_KEYS = new Set<string>([
   '难度', '難度', '難易度', '难易度', 'difficulty', 'dificultad', 'difficulté',
-  'schwierigkeit', 'сложность', 'مستوىالصعوبة', '난이도',
+  'schwierigkeit', 'сложность', 'مستوىالصعوبة', '난이도', 'zorluk', 'zorlukseviyesi', 'seviye',
 ])
 const COMBINED_OPTION_KEYS = new Set<string>([
   '选项', '選項', '所有选项', '全部选项', '选项内容', 'options', 'option',
   'optionscontent', 'choices', 'choice', '선택', '선택지', 'opciones', 'optionen',
-  'варианты', 'الخيارات',
+  'варианты', 'الخيارات', 'seçenekler', 'tümseçenekler',
 ])
 const STEM_IMAGE_KEYS = new Set<string>(['图片', '配图', 'image', 'images'])
 const OPTION_KEYS = new Map<string, number>()
@@ -104,7 +104,7 @@ for (const copy of COPIES) {
   headers.optionImages.forEach((header, index) => OPTION_IMAGE_KEYS.set(normalizeHeaderKey(header), index))
 }
 
-const OPTION_PATTERN = /(?:选项|選項|選択肢|보기|선택지|opción|option|variante|вариант|الخيار)([a-h])$/
+const OPTION_PATTERN = /(?:选项|選項|選択肢|보기|선택지|opción|option|variante|вариант|الخيار|seçenek)([a-h])$/
 
 /** Classifies an XLSX header (in any supported locale) to a column role. */
 export function headerRole(header: string): HeaderRole | null {

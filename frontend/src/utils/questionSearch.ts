@@ -1,4 +1,5 @@
 import type { Question, QuestionBank, QuestionType } from '@exameow/shared'
+import { turkishLower } from './turkish'
 
 export type MatchScope = 'stem' | 'stem_options'
 export type MatchTier = 'exact' | 'fuzzy'
@@ -26,9 +27,9 @@ const BM25_K1 = 1.5
 const BM25_B = 0.75
 
 export function normalizeText(s: string): string {
-  return s
-    .replace(/[\u2E80-\u2EFF\u2F00-\u2FDF\uF900-\uFAFF]/g, (ch) => ch.normalize('NFKC'))
-    .toLowerCase()
+  return turkishLower(
+    s.replace(/[\u2E80-\u2EFF\u2F00-\u2FDF\uF900-\uFAFF]/g, (ch) => ch.normalize('NFKC')),
+  )
     .replace(/[！-～]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
     .replace(/\s+/g, '')
 }

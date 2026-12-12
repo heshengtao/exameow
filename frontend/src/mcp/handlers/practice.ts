@@ -4,6 +4,7 @@ import { useI18nStore } from '@/stores/i18n'
 import { usePracticeStore } from '@/stores/practice'
 import { useWrongQuestionsStore } from '@/stores/wrongQuestions'
 import { api } from '@/api'
+import { languageName } from '@/utils/aiClient'
 import { McpToolError, registerMcpTool } from '../registry'
 import { argNumber, argString, publicQuestion } from '../helpers'
 
@@ -106,7 +107,7 @@ export function registerPracticeTools(): void {
         throw new McpToolError('ai_not_configured', 'Configure an AI model before using AI grading')
       }
       const i18n = useI18nStore()
-      const language = i18n.locale === 'zh' || i18n.locale === 'zh-TW' ? 'Chinese' : 'English'
+      const language = languageName(i18n.locale)
       const judged = await api.judgeAnswer(
         {
           stem: item.question.stem,

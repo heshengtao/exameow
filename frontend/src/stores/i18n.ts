@@ -11,6 +11,7 @@ import {
   de,
   ru,
   ar,
+  tr,
   SUPPORTED_LOCALES,
   type Locale,
   type LocaleMessages,
@@ -31,6 +32,7 @@ const localeMap: Record<Locale, LocaleMessages> = {
   de,
   ru,
   ar,
+  tr,
 }
 
 function detectLocale(): Locale {
@@ -43,6 +45,7 @@ function detectLocale(): Locale {
   if (lang.startsWith('ko')) return 'ko'
   if (lang.startsWith('es')) return 'es'
   if (lang.startsWith('fr')) return 'fr'
+  if (lang.startsWith('tr')) return 'tr'
   if (lang.startsWith('de')) return 'de'
   if (lang.startsWith('ru')) return 'ru'
   if (lang.startsWith('ar')) return 'ar'
@@ -52,10 +55,12 @@ function detectLocale(): Locale {
 export const useI18nStore = defineStore('i18n', () => {
   const locale = ref<Locale>(detectLocale())
 
-  // Dynamic RTL / LTR document direction switching
+  // Dynamic RTL / LTR document direction, language tag and window title
   watch(locale, (newLoc) => {
+    const active = localeMap[newLoc] ?? en
     document.documentElement.dir = newLoc === 'ar' ? 'rtl' : 'ltr'
     document.documentElement.lang = newLoc
+    document.title = active.appWindowTitle || active.appName
   }, { immediate: true })
 
   const messages = computed<LocaleMessages>(() => localeMap[locale.value] || en)
@@ -68,7 +73,7 @@ export const useI18nStore = defineStore('i18n', () => {
   }
 
   function toggle() {
-    const list: Locale[] = ['zh', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'ru', 'ar']
+    const list: Locale[] = ['zh', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'ru', 'ar', 'tr']
     const nextIdx = (list.indexOf(locale.value) + 1) % list.length
     setLocale(list[nextIdx]!)
   }

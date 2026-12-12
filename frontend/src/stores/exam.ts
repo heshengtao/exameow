@@ -10,6 +10,9 @@ import { isTauri, isCloudflare } from '@/utils/platform'
 import { tagQuestions } from '@/utils/questionMetadata'
 import { computeBatchSpecs, splitTextChunk } from '@/utils/chunking'
 import { normalizeQuestion } from '@/utils/dataCompat'
+import { localizeError } from '@/utils/errorMessages'
+import { localeTag } from '@/utils/intl'
+import type { Locale } from '@/i18n/locales'
 
 const ALL_TYPES: QuestionType[] = [
   'single_choice' as QuestionType,
@@ -34,6 +37,18 @@ export interface GenerationFailure {
 const MAX_FAILURES = 5
 const MAX_ERROR_CHARS = 4000
 
+/**
+ * Exam questions should be generated in the same language the user reads the UI in.
+ * The value is an `ExamParams.language` code (`en-US`, `tr-TR` …), never a display name.
+ */
+function defaultExamLanguage(): string {
+  try {
+    const saved = localStorage.getItem('exameow-locale')
+    if (saved) return localeTag(saved as Locale)
+  } catch {}
+  return 'en-US'
+}
+
 function errorText(error: unknown): string {
   if (error instanceof Error) return (error.message || '').trim()
   if (typeof error === 'string') return error.trim()
@@ -50,7 +65,7 @@ export const useExamStore = defineStore('exam', () => {
     Object.fromEntries(ALL_TYPES.map((t) => [t, 0])),
   )
   const difficulty = ref<Difficulty>('medium' as Difficulty)
-  const language = ref('zh-CN')
+  const language = ref(defaultExamLanguage())
   const topicFilter = ref('')
   const autoChapter = ref(false)
   const subject = ref('')
@@ -111,7 +126,7 @@ export const useExamStore = defineStore('exam', () => {
   function recordFailure(batch: ExamParams, cause: unknown) {
     const message = errorText(cause).slice(0, MAX_ERROR_CHARS)
     if (!message) return
-    lastFailure.value = message
+    lastFailure.value = localizeError(message, useI18nStore().t)
     const batchNo = batch.batch_index ?? 1
     const total = batch.batch_total || 1
     const duplicate = failureDetails.value.some(
@@ -158,7 +173,7 @@ export const useExamStore = defineStore('exam', () => {
       }
       return dot > 0 ? raw.substring(0, dot) : raw
     }).filter((n): n is string => n !== null)
-    return names.join('、')
+    return names.join(', ')
   }
 
   function fileNameFromInput(input: string | File): string {
@@ -511,7 +526,7 @@ export const useExamStore = defineStore('exam', () => {
       if (e?.name === 'AbortError' || signal.aborted) {
         progress.value = { ...progress.value, phase: 'cancelled', message: i18n.t('genProgressCancelled') }
       } else {
-        error.value = e?.message || e?.toString() || 'Unknown error'
+        error.value = localizeError(e?.message || e?.toString() || 'Unknown error', i18n.t)
         throw e
       }
     } finally {

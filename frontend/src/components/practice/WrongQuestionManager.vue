@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useI18nStore } from '@/stores/i18n'
 import { usePracticeStore } from '@/stores/practice'
 import { useWrongQuestionsStore } from '@/stores/wrongQuestions'
+import { formatDate as formatLocaleDate } from '@/utils/intl'
 import type { WrongSort, WrongQuestionEntry } from '@exameow/shared'
 import {
   ArrowDownIcon,
@@ -50,8 +51,7 @@ function getQuestionStem(entry: WrongQuestionEntry): string {
 }
 
 function formatDate(ts: number): string {
-  const d = new Date(ts)
-  return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`
+  return formatLocaleDate(ts, i18n.locale)
 }
 
 function handleRemove(questionId: string) {

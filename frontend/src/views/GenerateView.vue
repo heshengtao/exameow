@@ -101,7 +101,7 @@ async function handleExportWord() {
   exportingWord.value = true
   try {
     const files = await saveWordDocuments(paperTitle.value, examStore.questions, i18n.locale)
-    exportSuccess.value = i18n.t('previewExportSaved') + files.join('、')
+    exportSuccess.value = i18n.t('previewExportSaved') + files.join(', ')
     exportFilePath.value = files[0] ?? ''
   } catch (e: any) { exportError.value = e.message || String(e) } finally { exportingWord.value = false }
 }
