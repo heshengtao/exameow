@@ -1,4 +1,4 @@
-import { turkishLower } from './turkish'
+import { sameAnswer } from './turkish'
 
 /**
  * Fill-in-the-blank (填空题) answer matching.
@@ -8,9 +8,13 @@ import { turkishLower } from './turkish'
  * the author listing alternatives as "北京/Beijing". Comparing raw strings meant
  * a student who typed the right word was marked wrong.
  *
- * The rule: fold presentation away (width, case, whitespace, trailing
- * punctuation) and compare values; split explicit alternatives only when they
- * are unambiguous.
+ * The rule: fold presentation away (width, whitespace, trailing punctuation),
+ * then compare values under BOTH case folds (`sameAnswer`). Case must not be
+ * normalised to a single form here: Turkish folding would turn an English
+ * reference "insulin" into "ınsulın" so a typed "INSULIN" never matched, and
+ * ASCII folding would do the reverse for "IŞIK"/"ışık".
+ *
+ * Alternatives are split only when they are unambiguous.
  */
 
 /** Full-width ASCII (U+FF01..U+FF5E) and the ideographic space → half-width. */
@@ -23,9 +27,16 @@ function toHalfWidth(text: string): string {
 const TRAILING_PUNCTUATION = /[。．.,，;；、:：!！?？]+$/
 const CJK = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\u3040-\u30FF\uAC00-\uD7AF]/
 
-/** Presentation-normalised form of a fill-in answer. Empty string means "no answer". */
+/**
+ * Presentation-normalised form of a fill-in answer. Empty string means "no
+ * answer".
+ *
+ * Case is deliberately preserved; `matchesFillBlank` compares two normalised
+ * strings through `sameAnswer`, which applies the Turkish and ASCII folds
+ * separately instead of committing to one.
+ */
 export function normalizeFillBlank(text: string | null | undefined): string {
-  return turkishLower(toHalfWidth(String(text ?? '')).trim())
+  return toHalfWidth(String(text ?? '').trim())
     .replace(/\s+/g, ' ')
     .replace(TRAILING_PUNCTUATION, '')
     .trim()
@@ -53,5 +64,6 @@ export function matchesFillBlank(
 ): boolean {
   const user = normalizeFillBlank(userAnswer)
   if (!user) return false
-  return acceptedForms(String(correctAnswer ?? '')).some(form => form !== '' && form === user)
+  return acceptedForms(String(correctAnswer ?? ''))
+    .some(form => form !== '' && sameAnswer(user, form))
 }

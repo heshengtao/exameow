@@ -7,6 +7,7 @@ import {
 import { TEMPLATE_COPY, type TemplateHeaders } from '@/utils/templateSchema'
 import { EXPORT_LABELS } from '@/utils/exportLabels'
 import { createZip } from '@/utils/zip'
+import { turkishLower } from '@/utils/turkish'
 
 const COLUMN_COUNT = LAST_MEDIA_COLUMN + 1
 const EMU_PER_PX = 9525
@@ -55,14 +56,28 @@ function answerLetter(answer: string, options: string[]): string {
   return result.length ? result.join(',') : answer
 }
 
+/**
+ * Folded true/false answer forms. Must stay identical to
+ * `packages/core/src/export/xlsx.rs` (`true_false_answer`) and
+ * `workers/src/export.ts`, so the same bank exports the same symbols on every
+ * backend.
+ */
+const TRUE_ANSWER_FORMS = new Set(['对', '正确', '√', '是', 'true', 't', 'yes', 'y', '1', 'a', 'doğru'])
+const FALSE_ANSWER_FORMS = new Set(['错', '错误', '×', '否', 'false', 'f', 'no', 'n', '0', 'b', 'yanlış'])
+
+/**
+ * Maps a true/false answer to `√`/`×`.
+ *
+ * Folding through `turkishLower` keeps `dOĞRu`, `DOĞRU`, `tRuE` and the legacy
+ * `A`/`B` spellings working. An empty or unrecognized answer is returned
+ * untouched, never as `√`.
+ */
 function trueFalseAnswer(answer: string): string {
   const a = answer.trim()
-  if (['对', '正确', '√', '是', 'true', 'True', 'TRUE', 'doğru', 'Doğru', 'DOĞRU'].includes(a)) return '√'
-  if (
-    ['错', '错误', '×', '否', 'false', 'False', 'FALSE', 'yanlış', 'Yanlış', 'YANLIŞ'].includes(a)
-  ) {
-    return '×'
-  }
+  if (!a) return a
+  const folded = turkishLower(a)
+  if (TRUE_ANSWER_FORMS.has(folded)) return '√'
+  if (FALSE_ANSWER_FORMS.has(folded)) return '×'
   return a
 }
 

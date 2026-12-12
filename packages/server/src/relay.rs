@@ -239,10 +239,50 @@ fn normalize_choice(s: &str) -> String {
     chars.into_iter().collect()
 }
 
+/// Turkish-aware lowercase (`I → ı`, `İ → i`, combining dot removed).
+///
+/// Mirrors `frontend/src/utils/turkish.ts#turkishLower`. The decomposed
+/// spelling `I` + U+0307 (NFD `İ`) is handled explicitly because this crate has
+/// no Unicode normalisation dependency.
+fn fold_answer(text: &str) -> String {
+    let mut folded = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match ch {
+            'İ' => folded.push('i'),
+            'I' if chars.peek() == Some(&'\u{0307}') => {
+                chars.next();
+                folded.push('i');
+            }
+            'I' => folded.push('ı'),
+            _ => folded.push(ch),
+        }
+    }
+    folded.to_lowercase().replace('\u{0307}', "")
+}
+
+/// Plain lowercase (`I → i`), correct for English and other Latin languages.
+fn ascii_fold(text: &str) -> String {
+    text.to_lowercase().replace('\u{0307}', "")
+}
+
+/// Exact answer equality under either fold: Turkish (`IŞIK`/`ışık`) or ASCII
+/// (`INSULIN`/`insulin`). Must stay diacritic-sensitive — `ışık` and `isik` are
+/// different answers.
+fn same_answer(a: &str, b: &str) -> bool {
+    fold_answer(a) == fold_answer(b) || ascii_fold(a) == ascii_fold(b)
+}
+
 fn is_true_answer(a: &str) -> bool {
-    const ALIASES: &[&str] = &["A", "√", "对", "正确", "TRUE", "T", "是", "YES", "Y", "1"];
+    const ALIASES: &[&str] = &["a", "√", "对", "正确", "true", "t", "是", "yes", "y", "1", "doğru"];
     const NEGATIONS: &[char] = &['不', '非', '错', '没'];
+    // False/negation markers that win over a `doğru` substring: "Doğru değil",
+    // "Doğru/False". Mirrors `frontend/src/utils/trueFalseAnswer.ts`.
+    const FALSE_MARKERS: &[&str] = &["değil", "yanlış", "yalnış", "hayır", "false", "×"];
     let t = a.trim();
+    if t.is_empty() {
+        return false;
+    }
     // Canonical values first — that is what the app stores for new exams.
     // Legacy exams (published before canonicalisation) fall through to aliases.
     match t {
@@ -250,10 +290,17 @@ fn is_true_answer(a: &str) -> bool {
         "False" => return false,
         _ => {}
     }
-    let upper = t.to_uppercase();
+    // Aliases are stored in their Turkish-aware fold. `doğru` is the only one
+    // that needs it; the English aliases have no ASCII `I`, so both folds agree.
+    let folded = fold_answer(t);
+    if FALSE_MARKERS.iter().any(|marker| folded.contains(*marker)) {
+        return false;
+    }
     ALIASES.iter().any(|v| {
-        upper == v.to_uppercase()
-            || (v.chars().count() > 1 && t.contains(v) && !t.replacen(v, "", 1).chars().any(|c| NEGATIONS.contains(&c)))
+        folded == *v
+            || (v.chars().count() > 1
+                && folded.contains(v)
+                && !folded.replacen(v, "", 1).chars().any(|c| NEGATIONS.contains(&c)))
     })
 }
 
@@ -282,20 +329,18 @@ fn is_cjk(c: char) -> bool {
         || (0xAC00..=0xD7AF).contains(&code)
 }
 
-/// Presentation-normalised fill-in answer: width, case, whitespace and trailing
-/// punctuation folded away. Mirrors `frontend/src/utils/fillBlankAnswer.ts` and
-/// `normalizeFillBlank` in `workers/src/relay.ts`.
+/// Presentation-normalised fill-in answer: width, whitespace and trailing
+/// punctuation folded away. Case is preserved and resolved by [`same_answer`],
+/// so Turkish and English answers both grade correctly. Mirrors
+/// `frontend/src/utils/fillBlankAnswer.ts` and `normalizeFillBlank` in
+/// `workers/src/relay.ts`.
 fn normalize_fill_blank(text: &str) -> String {
     const TRAILING: &[char] = &[
         '。', '．', '.', ',', '，', ';', '；', '、', ':', '：', '!', '！', '?', '？',
     ];
     let half = to_half_width(text);
     let collapsed = half.split_whitespace().collect::<Vec<_>>().join(" ");
-    collapsed
-        .to_lowercase()
-        .trim_end_matches(TRAILING)
-        .trim()
-        .to_string()
+    collapsed.trim_end_matches(TRAILING).trim().to_string()
 }
 
 /// "北京/Beijing" means either form is accepted; "km/h" and "2/3" are one answer,
@@ -315,7 +360,7 @@ fn fill_blank_matches(user: &str, answer: &str) -> bool {
     } else {
         vec![normalize_fill_blank(answer)]
     };
-    forms.iter().any(|form| !form.is_empty() && *form == folded)
+    forms.iter().any(|form| !form.is_empty() && same_answer(form, &folded))
 }
 
 fn grade(q: &Question, user: Option<&str>) -> Option<bool> {
@@ -848,6 +893,34 @@ mod answer_matching_tests {
         // The regression behind issue #17: "FALSE" contains "A".
         assert!(!is_true_answer("FALSE"));
         assert!(!is_true_answer("false"));
+        // An empty answer must never be read as "true".
+        assert!(!is_true_answer(""));
+        assert!(!is_true_answer("   "));
+    }
+
+    #[test]
+    fn true_false_turkish_spellings() {
+        for answer in ["Doğru", "doğru", "DOĞRU"] {
+            assert!(is_true_answer(answer), "{answer} should read as true");
+        }
+        for answer in ["Yanlış", "yanlış", "YANLIŞ"] {
+            assert!(!is_true_answer(answer), "{answer} should read as false");
+        }
+        // A word that merely contains Turkish letters is not an answer.
+        assert!(!is_true_answer("BELKİ"));
+    }
+
+    #[test]
+    fn true_false_turkish_negation_wins_over_dogru() {
+        // "not true" is false, not true, and an answer with both markers is
+        // ambiguous, so it must never read as true.
+        for answer in ["Doğru değil", "DOĞRU DEĞİL", "Doğru/False", "Doğru/×"] {
+            assert!(!is_true_answer(answer), "{answer} must not read as true");
+        }
+        for answer in ["Yalnış", "Hayır", "YANLIŞ"] {
+            assert!(!is_true_answer(answer), "{answer} must read as false");
+        }
+        assert!(is_true_answer("Doğru"));
     }
 
     #[test]
@@ -867,6 +940,19 @@ mod answer_matching_tests {
         assert!(fill_blank_matches("ＡＢＣ", "ABC"));
         assert!(fill_blank_matches("an  apple", "an apple"));
         assert!(fill_blank_matches("  Beijing ", "beijing"));
+    }
+
+    #[test]
+    fn fill_blank_grades_turkish_and_english_without_a_global_fold() {
+        // ASCII fold: English answers keep the ASCII I rule.
+        assert!(fill_blank_matches("INSULIN", "insulin"));
+        assert!(fill_blank_matches("FILL", "fill"));
+        // Turkish fold: dotless/dotted I are meaningful.
+        assert!(fill_blank_matches("IŞIK", "ışık"));
+        assert!(fill_blank_matches("İSTANBUL", "istanbul"));
+        // But diacritics are never ignored in an exact answer.
+        assert!(!fill_blank_matches("ışık", "isik"));
+        assert!(!fill_blank_matches("sıkı", "siki"));
     }
 
     #[test]

@@ -1,5 +1,5 @@
 use crate::error::CoreError;
-use crate::exam::Question;
+use crate::exam::{fold_label, Question};
 use std::io::{Cursor, Write};
 use zip::write::FileOptions;
 use zip::CompressionMethod;
@@ -98,13 +98,16 @@ fn answer_letter(answer: &str, options: &[String]) -> String {
     }
 }
 
+/// Maps a true/false answer to the exported `√` / `×` symbols.
+///
+/// Comparison goes through the same Turkish-aware fold the importer uses, so
+/// `DOĞRU`, `Doğru`, `doğru`, mixed-case English and the legacy `A`/`B`
+/// spelling all export consistently. An empty or unrecognized answer is
+/// returned untouched (never as √).
 fn true_false_answer(answer: &str) -> &str {
-    match answer.trim() {
-        "对" | "正确" | "√" | "是" | "true" | "True" | "TRUE"
-        // Turkish: "Doğru" / "Yanlış" (any of the three casings a bank can hold)
-        | "doğru" | "Doğru" | "DOĞRU" => "√",
-        "错" | "错误" | "×" | "否" | "false" | "False" | "FALSE"
-        | "yanlış" | "Yanlış" | "YANLIŞ" => "×",
+    match fold_label(answer).as_str() {
+        "对" | "正确" | "√" | "是" | "true" | "t" | "yes" | "y" | "1" | "a" | "doğru" => "√",
+        "错" | "错误" | "×" | "否" | "false" | "f" | "no" | "n" | "0" | "b" | "yanlış" => "×",
         _ => answer,
     }
 }
@@ -357,11 +360,21 @@ mod tests {
         assert_eq!(true_false_answer("Doğru"), "√");
         assert_eq!(true_false_answer("doğru"), "√");
         assert_eq!(true_false_answer("DOĞRU"), "√");
+        assert_eq!(true_false_answer("dOĞRu"), "√");
+        assert_eq!(true_false_answer("  Doğru  "), "√");
         assert_eq!(true_false_answer("Yanlış"), "×");
         assert_eq!(true_false_answer("yanlış"), "×");
-        // Existing languages keep their behaviour.
+        assert_eq!(true_false_answer("YANLIŞ"), "×");
+        // Existing languages keep their behaviour; casing no longer matters.
         assert_eq!(true_false_answer("TRUE"), "√");
+        assert_eq!(true_false_answer("tRuE"), "√");
+        assert_eq!(true_false_answer("False"), "×");
         assert_eq!(true_false_answer("否"), "×");
+        // Legacy letter answers follow the app's A = True, B = False rule.
+        assert_eq!(true_false_answer("A"), "√");
+        assert_eq!(true_false_answer("B"), "×");
+        // Unknown or empty answers are passed through, never mapped to √.
         assert_eq!(true_false_answer("belirsiz"), "belirsiz");
+        assert_eq!(true_false_answer(""), "");
     }
 }

@@ -49,3 +49,19 @@ assertEqual(sheet.includes('r="O2"'), true, 'Worker XLSX populated difficulty co
 assertEqual(sheet.includes('r="O3"'), true, 'Worker XLSX missing difficulty column')
 assertEqual(shared.includes('<t>难度</t>'), true, 'Worker XLSX difficulty header')
 assertEqual(shared.includes('<t>困难</t>'), true, 'Worker XLSX populated difficulty')
+
+// True/false answers must map to √/× identically to the app and the Rust export:
+// case-insensitive (dOĞRu, tRuE), legacy A/B and the Turkish spellings.
+const tfQuestions: Question[] = [
+  { id: 't1', type: QuestionType.TrueFalse, stem: 'T1', options: [], answer: 'dOĞRu', analysis: '' },
+  { id: 't2', type: QuestionType.TrueFalse, stem: 'T2', options: [], answer: 'tRuE', analysis: '' },
+  { id: 't3', type: QuestionType.TrueFalse, stem: 'T3', options: [], answer: 'A', analysis: '' },
+  { id: 't4', type: QuestionType.TrueFalse, stem: 'T4', options: [], answer: 'YANLIŞ', analysis: '' },
+  { id: 't5', type: QuestionType.TrueFalse, stem: 'T5', options: [], answer: 'B', analysis: '' },
+]
+const tfShared = unzipStoredFile(generateXlsxBuffer(tfQuestions), 'xl/sharedStrings.xml')
+assertEqual(tfShared.includes('<t>√</t>'), true, 'Worker XLSX true answers map to √')
+assertEqual(tfShared.includes('<t>×</t>'), true, 'Worker XLSX false answers map to ×')
+for (const raw of ['dOĞRu', 'tRuE', 'A', 'YANLIŞ', 'B']) {
+  assertEqual(tfShared.includes(`<t>${raw}</t>`), false, `Worker XLSX raw answer ${raw} leaked`)
+}

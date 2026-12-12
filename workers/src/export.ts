@@ -1,5 +1,28 @@
 import { EXPORT_LABELS, exportHeaderRow, exportRow, exportXlsxHeaderRow, type Locale } from './exportLabels'
 
+/**
+ * Turkish-aware lowercase, mirroring `fold_label` in
+ * `packages/core/src/exam/types.rs`. The Worker cannot import the frontend
+ * utils, so the helper is local; keep it identical to `turkishLower` there.
+ */
+function turkishLower(text: string): string {
+  return text
+    .normalize('NFC')
+    .replace(/\u0130/g, 'i')
+    .replace(/I/g, '\u0131')
+    .toLowerCase()
+    .normalize('NFC')
+    .replace(/\u0307/g, '')
+}
+
+/**
+ * Folded true/false answer forms. Must stay identical to
+ * `packages/core/src/export/xlsx.rs` (`true_false_answer`) and
+ * `frontend/src/utils/xlsxWriter.ts`.
+ */
+const TRUE_ANSWER_FORMS = new Set(['对', '正确', '√', '是', 'true', 't', 'yes', 'y', '1', 'a', 'doğru'])
+const FALSE_ANSWER_FORMS = new Set(['错', '错误', '×', '否', 'false', 'f', 'no', 'n', '0', 'b', 'yanlış'])
+
 function answerLetter(answer: string, options: string[]): string {
   if (/^[A-H]$/.test(answer)) return answer
   const letters = answer.replace(/[^A-H]/g, '')
@@ -15,12 +38,10 @@ function answerLetter(answer: string, options: string[]): string {
 
 function trueFalseAnswer(answer: string): string {
   const a = answer.trim()
-  if (['对', '正确', '√', '是', 'true', 'True', 'TRUE', 'doğru', 'Doğru', 'DOĞRU'].includes(a)) return '√'
-  if (
-    ['错', '错误', '×', '否', 'false', 'False', 'FALSE', 'yanlış', 'Yanlış', 'YANLIŞ'].includes(a)
-  ) {
-    return '×'
-  }
+  if (!a) return a
+  const folded = turkishLower(a)
+  if (TRUE_ANSWER_FORMS.has(folded)) return '√'
+  if (FALSE_ANSWER_FORMS.has(folded)) return '×'
   return a
 }
 

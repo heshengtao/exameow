@@ -60,6 +60,22 @@ assertEqual(
   'inferred type',
 )
 
+// Turkish judge answers must infer true/false even without a type column.
+// `YANLIŞ` used to fail because plain `toLowerCase()` yields `yanliş`.
+function inferred(answer: string, options: string[] = []): Question {
+  return normalizeQuestion({ id: 'i', stem: 'Türkiye bir cumhuriyettir.', options, answer, analysis: '' }, 'fallback')
+}
+
+for (const answer of ['Doğru', 'DOĞRU', 'Yanlış', 'YANLIŞ', 'Doğru/Yanlış', 'D/Y']) {
+  assertEqual(inferred(answer).type, QuestionType.TrueFalse, `${answer} infers true_false`)
+}
+assertEqual(inferred('Doğru').answer, 'True', 'Doğru canonicalises')
+assertEqual(inferred('Yanlış').answer, 'False', 'Yanlış canonicalises')
+// Existing inference is untouched.
+assertEqual(inferred('True').type, QuestionType.TrueFalse, 'True still infers true_false')
+assertEqual(inferred('对').type, QuestionType.TrueFalse, '对 still infers true_false')
+assertEqual(inferred('A', ['Doğru', 'Yanlış']).type, QuestionType.SingleChoice, 'A/B stays a choice')
+
 // ---- choice types: the same class of bug as #17 ----
 // An answer written as option text used to reduce to "" and be graded wrong on
 // every click. It is folded to a letter once, on the way in.
@@ -78,6 +94,16 @@ assertEqual(choice('北京。', OPTS).answer, 'A', 'trailing punctuation')
 assertEqual(choice('北京、上海', OPTS, 'multi_choice').answer, 'AB', 'multi option text')
 assertEqual(choice('亚运会', OPTS).answer, '亚运会', 'unknown text is left alone')
 assertEqual(choice('北京', ['北京', '北京']).answer, '北京', 'ambiguous duplicate options are not guessed')
+
+// Turkish option text: folding one side with plain `toLowerCase()` left a
+// combining dot on `İ`, so `istanbul` never matched `İSTANBUL` and the question
+// stayed ungradeable. Both folds are now accepted, but never diacritics-blind.
+assertEqual(choice('istanbul', ['İSTANBUL', 'Ankara']).answer, 'A', 'ascii answer vs dotted option')
+assertEqual(choice('İSTANBUL', ['İstanbul', 'Ankara']).answer, 'A', 'dotted answer vs mixed option')
+assertEqual(choice('ışık', ['IŞIK', 'Ses']).answer, 'A', 'dotless answer vs ASCII-I option')
+assertEqual(choice('IŞIK', ['ışık', 'Ses']).answer, 'A', 'ASCII-I answer vs dotless option')
+assertEqual(choice('isik', ['ışık', 'Ses']).answer, 'isik', 'diacritics stay meaningful')
+assertEqual(choice('INSULIN', ['insulin', 'glucose']).answer, 'A', 'English uppercase answer')
 
 // Grading then only ever sees letters, so clicks grade correctly.
 assertEqual(choice('北京', OPTS).answer, 'A', 'regraded after normalisation')

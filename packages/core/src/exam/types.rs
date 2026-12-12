@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::fmt;
+use unicode_normalization::UnicodeNormalization;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "snake_case")]
@@ -228,9 +229,14 @@ fn deserialize_options<'de, D: serde::Deserializer<'de>>(
 /// Because `I → ı` is wrong for every other Latin language ("MULTIPLE CHOICE"
 /// would become "multıple"), label matching always tests **both** this folded
 /// form and a plain `to_lowercase()` form — see [`label_haystacks`].
+///
+/// Input is NFC-normalised first so the decomposed `I` + U+0307 spelling (NFD
+/// `İ`) folds exactly like the precomposed character, matching the TypeScript
+/// `turkishLower` in `frontend/src/utils/turkish.ts`.
 pub fn fold_label(text: &str) -> String {
-    let mut folded = String::with_capacity(text.len());
-    for ch in text.trim().chars() {
+    let composed: String = text.trim().nfc().collect();
+    let mut folded = String::with_capacity(composed.len());
+    for ch in composed.chars() {
         match ch {
             'I' => folded.push('ı'),
             'İ' => folded.push('i'),
@@ -242,7 +248,11 @@ pub fn fold_label(text: &str) -> String {
 
 /// The two folded forms a label is matched against: Turkish-aware and plain.
 fn label_haystacks(text: &str) -> [String; 2] {
-    [fold_label(text), text.trim().to_lowercase()]
+    let composed: String = text.trim().nfc().collect();
+    let plain = composed
+        .to_lowercase()
+        .replace('\u{0307}', "");
+    [fold_label(text), plain]
 }
 
 fn contains_any(haystacks: &[String; 2], needles: &[&str]) -> bool {
@@ -435,6 +445,16 @@ mod compat_tests {
         assert_eq!(fold_label("  Zor  "), "zor");
         assert_eq!(fold_label("单选题"), "单选题");
         assert_eq!(fold_label("Easy"), "easy");
+    }
+
+    /// NFD spells `İ` as `I` + U+0307. That must fold like the precomposed
+    /// character (i), not like a dotless `I` (ı). Mirrors the TS NFC-first fold.
+    #[test]
+    fn decomposed_turkish_labels_fold_like_precomposed_ones() {
+        assert_eq!(fold_label("I\u{0307}STANBUL"), "istanbul");
+        assert_eq!(fold_label("İSTANBUL"), "istanbul");
+        let decomposed = "ÇOKTAN SEÇMELİ".replace('İ', "I\u{0307}");
+        assert_eq!(parse(&decomposed, None).qtype, QuestionType::MultiChoice);
     }
 
     /// Folding `I → ı` is Turkish-only; every other Latin locale must still

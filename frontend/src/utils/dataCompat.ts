@@ -2,6 +2,7 @@ import { Difficulty, QuestionType } from '@exameow/shared'
 import type { PracticeSession, Question, QuestionBank, QuestionMedia } from '@exameow/shared'
 import { normalizeDifficultyLabel, normalizeQuestionTypeLabel } from '@/utils/questionLabels'
 import { canonicalTrueFalseAnswer } from '@/utils/trueFalseAnswer'
+import { sameAnswer } from '@/utils/turkish'
 
 type Dict = Record<string, unknown>
 
@@ -41,7 +42,39 @@ const VALID_DIFFICULTIES = new Set<string>(Object.values(Difficulty))
 const VALID_SOURCES = new Set<string>(['ai-generated', 'csv-import', 'xlsx-import'])
 const VALID_MODES = new Set<string>(['sequential', 'random', 'mock', 'wrong'])
 
-const JUDGE_ANSWERS = new Set(['对', '错', '√', '×', '是', '否', '正确', '错误', 'true', 'false'])
+const JUDGE_ANSWERS = new Set([
+  '对',
+  '错',
+  '√',
+  '×',
+  '是',
+  '否',
+  '正确',
+  '错误',
+  'true',
+  'false',
+  // Turkish spellings. `d/y` is the shorthand teachers write in the answer
+  // column ("D" = Doğru, "Y" = Yanlış).
+  'doğru',
+  'yanlış',
+  'doğru/yanlış',
+  'd/y',
+])
+
+/**
+ * True/false answer test that survives casing: `DOĞRU`, `YANLIŞ`, `True`,
+ * `D/Y`. Plain `toLowerCase()` turns `YANLIŞ` into `yanliş` (the ASCII `I` gets
+ * a dot), so matching goes through `sameAnswer`, which also accepts the Turkish
+ * fold. Existing choice inference for `A`/`B` is untouched — those are not in
+ * the set.
+ */
+function isJudgeAnswer(text: string): boolean {
+  if (!text) return false
+  for (const alias of JUDGE_ANSWERS) {
+    if (sameAnswer(text, alias)) return true
+  }
+  return false
+}
 
 function inferType(stem: string, options: string[], answer: string): QuestionType {
   const trimmed = answer.trim()
@@ -51,7 +84,7 @@ function inferType(stem: string, options: string[], answer: string): QuestionTyp
   if (options.length > 0 && onlyLetters) {
     return letters.length > 1 ? QuestionType.MultiChoice : QuestionType.SingleChoice
   }
-  if (JUDGE_ANSWERS.has(trimmed) || JUDGE_ANSWERS.has(trimmed.toLowerCase())) {
+  if (isJudgeAnswer(trimmed)) {
     return QuestionType.TrueFalse
   }
   if (options.length > 0) return QuestionType.SingleChoice
@@ -84,13 +117,21 @@ function normalizeOptions(value: unknown): string[] {
 const OPTION_LETTER_PREFIX = /^[A-Ha-h]\s*[.、．:：)）]\s*/
 const ANSWER_TRAILING_NOISE = /[。．.,，;；、\s]+$/g
 
-/** Option text reduced to a comparable form ("A. 北京。" -> "北京"). */
+/**
+ * Option text reduced to a comparable form ("A. 北京。" -> "北京").
+ *
+ * Case is not folded here. It used to be plain `toLowerCase()`, which is not
+ * Turkish-correct: `'İSTANBUL'.toLowerCase()` keeps a combining dot, so an
+ * answer written `istanbul` never matched the option `İSTANBUL` and the
+ * question became ungradeable (the answer stayed as text and every click was
+ * wrong). Comparison now goes through `sameAnswer`, which accepts either the
+ * Turkish or the ASCII fold.
+ */
 function cleanOptionText(value: string): string {
   return value
     .trim()
     .replace(OPTION_LETTER_PREFIX, '')
     .replace(ANSWER_TRAILING_NOISE, '')
-    .toLowerCase()
 }
 
 /**
@@ -115,7 +156,7 @@ function lettersFromOptionText(answer: string, options: string[]): string {
   for (const target of targets) {
     const hits: number[] = []
     cleaned.forEach((option, index) => {
-      if (option && option === target) hits.push(index)
+      if (option && sameAnswer(option, target)) hits.push(index)
     })
     if (hits.length !== 1) return ''
     letters.push(String.fromCharCode(65 + hits[0]!))

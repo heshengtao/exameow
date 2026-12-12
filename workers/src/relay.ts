@@ -202,20 +202,53 @@ function toHalfWidth(text: string): string {
     .replace(/\u3000/g, ' ')
 }
 
+/**
+ * Turkish-aware lowercase (`I → ı`, `İ → i`, combining dot removed).
+ * Mirrors `frontend/src/utils/turkish.ts#turkishLower`.
+ */
+function turkishLower(text: string): string {
+  return text
+    .normalize('NFC')
+    .replace(/\u0130/g, 'i')
+    .replace(/I/g, '\u0131')
+    .toLowerCase()
+    .normalize('NFC')
+    .replace(/\u0307/g, '')
+}
+
+/** Plain lowercase (`I → i`), correct for English and other Latin languages. */
+function asciiLower(text: string): string {
+  return text
+    .normalize('NFC')
+    .toLowerCase()
+    .normalize('NFC')
+    .replace(/\u0307/g, '')
+}
+
+/**
+ * Exact answer equality under either fold: Turkish (`IŞIK`/`ışık`) or ASCII
+ * (`INSULIN`/`insulin`). Neither fold may be applied globally, and this must
+ * not become diacritic-insensitive — `ışık` and `isik` are different answers.
+ */
+function sameAnswer(a: string, b: string): boolean {
+  return turkishLower(a) === turkishLower(b) || asciiLower(a) === asciiLower(b)
+}
+
 const TRAILING_PUNCTUATION = /[。．.,，;；、:：!！?？]+$/
 const CJK = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\u3040-\u30FF\uAC00-\uD7AF]/
 
+/** False/negation markers that win over any true alias (see isTrueAnswer). */
+const FALSE_MARKERS = ['değil', 'yanlış', 'yalnış', 'hayır', 'false', '×'] as const
+
 /**
  * Fill-in answers are typed, so identical answers arrive with trailing 。,
- * full-width characters, doubled spaces or author-listed alternatives
- * ("北京/Beijing"). Keep this identical to the app's
- * `frontend/src/utils/fillBlankAnswer.ts` so a question grades the same online
- * and offline.
+ * full-width characters or doubled spaces. Case is preserved here and resolved
+ * by `sameAnswer`, so Turkish and English answers both grade correctly.
+ * Keep this identical to `frontend/src/utils/fillBlankAnswer.ts`.
  */
 function normalizeFillBlank(text: string): string {
   return toHalfWidth(text)
     .trim()
-    .toLowerCase()
     .replace(/\s+/g, ' ')
     .replace(TRAILING_PUNCTUATION, '')
     .trim()
@@ -228,19 +261,27 @@ function matchesFillBlank(user: string, answer: string): boolean {
   const forms = parts.length >= 2 && parts.some(part => CJK.test(part))
     ? parts.map(normalizeFillBlank)
     : [normalizeFillBlank(answer)]
-  return forms.some(form => form !== '' && form === folded)
+  return forms.some(form => form !== '' && sameAnswer(form, folded))
 }
 
 function isTrueAnswer(a: string): boolean {
   const t = a.trim()
+  if (!t) return false
   // Canonical values first — that is what the app stores for new exams.
   // Legacy exams (published before canonicalisation) fall through to aliases.
   if (t === 'True') return true
   if (t === 'False') return false
-  return ['A', '√', '对', '正确', 'TRUE', 'T', '是', 'YES', 'Y', '1'].some(
+  const folded = turkishLower(t)
+  // Explicit false/negation markers win over a `doğru` substring, so
+  // "Doğru değil" and "Doğru/False" are not true. Mirrors
+  // `frontend/src/utils/trueFalseAnswer.ts` and `relay.rs`.
+  if (FALSE_MARKERS.some((marker) => folded.includes(marker))) return false
+  // Aliases are stored in their Turkish-aware fold. `doğru` is the only one
+  // that needs it; the English aliases have no ASCII `I`, so both folds agree.
+  return ['a', '√', '对', '正确', 'true', 't', '是', 'yes', 'y', '1', 'doğru'].some(
     (v) =>
-      t.toUpperCase() === v.toUpperCase() ||
-      (v.length > 1 && t.includes(v) && !/[不非错没]/.test(t.replace(v, ''))),
+      folded === v ||
+      (v.length > 1 && folded.includes(v) && !/[不非错没]/.test(folded.split(v).join(''))),
   )
 }
 

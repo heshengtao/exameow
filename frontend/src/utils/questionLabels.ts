@@ -1,5 +1,5 @@
 import { Difficulty, QuestionType } from '@exameow/shared'
-import { turkishLower } from './turkish'
+import { asciiLower, turkishLower } from './turkish'
 
 /**
  * Label normalization for CSV/XLSX imports.
@@ -20,7 +20,7 @@ import { turkishLower } from './turkish'
 const SEPARATORS = /[\s/\-_.·:;()（）[\]{}'"“”]+/g
 
 function fold(value: string, turkish: boolean): string {
-  const text = turkish ? turkishLower(value.trim()) : value.trim().toLowerCase()
+  const text = turkish ? turkishLower(value.trim()) : asciiLower(value.trim())
   return text.replace(/\u0307/g, '').replace(SEPARATORS, '')
 }
 
@@ -52,7 +52,7 @@ function equals(label: FoldedPair, hint: FoldedPair): boolean {
 }
 
 const TYPE_HINTS: Record<QuestionType, string[]> = {
-  [QuestionType.SingleChoice]: ['单选', '單選', 'single', '単一選択', '単一', '단일', 'única', 'unica', 'choixunique', 'einzelauswahl', 'одиночный', 'اختيارواحد', 'tekdoğruseçenekli', 'tekseçenekli', 'tekdoğru'],
+  [QuestionType.SingleChoice]: ['单选', '單選', 'single', '単一選択', '単一', '단일', 'única', 'unica', 'choixunique', 'einzelauswahl', 'одиночный', 'اختيارواحد', 'tekdoğruseçenekli', 'tekseçenekli'],
   [QuestionType.MultiChoice]: ['多选', '多選', '多项', 'multi', '複数', '복수', '다중', 'múltiple', 'multiple', 'mehrfach', 'множествен', 'متعدد', 'çoktanseçmeli', 'birdenfazladoğruseçenekli', 'çoklu'],
   [QuestionType.TrueFalse]: ['判断', '判斷', 'true', 'false', '对错', '對錯', '是非', '正誤', '참', '거짓', 'verdadero', 'falso', 'vrai', 'faux', 'wahr', 'falsch', 'верно', 'неверно', 'صح', 'خطأ', 'doğruyanlış'],
   [QuestionType.FillBlank]: ['填空', 'fill', 'blank', '穴埋め', '빈칸', 'completar', 'trous', 'lücke', 'пропуск', 'فراغ', 'boşlukdoldurma'],

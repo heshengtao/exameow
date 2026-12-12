@@ -1,4 +1,4 @@
-import { turkishLower } from './turkish'
+import { answerForms, turkishLower } from './turkish'
 
 /**
  * True/false (判断题) answer handling.
@@ -23,6 +23,20 @@ const TRUE_ALIASES = ['a', '√', '对', '正确', 'true', 't', '是', 'yes', 'y
 const NEGATIONS = /[不非错没]/
 
 /**
+ * Explicit false/negation markers that win over any true alias.
+ *
+ * An answer that says both is not unambiguously true: `"Doğru değil"` ("not
+ * true"), `"Doğru/False"`, `"Doğru/×"`. Turkish `değil`, `yanlış`/`yalnış`
+ * (common misspelling) and `hayır` are checked before alias matching, so the
+ * `doğru` substring can never rescue them. Mirrors the Worker and Axum relays.
+ */
+const FALSE_MARKERS = ['değil', 'yanlış', 'yalnış', 'hayır', 'false', '×'] as const
+
+function saysFalse(folded: string): boolean {
+  return FALSE_MARKERS.some((marker) => folded.includes(marker))
+}
+
+/**
  * `true` when the answer means "correct/true".
  *
  * Single-character aliases match the whole answer only. Substring matching them
@@ -39,13 +53,21 @@ const NEGATIONS = /[不非错没]/
 export function isTrueAnswer(answer: string | null | undefined): boolean {
   const raw = (answer ?? '').trim()
   if (!raw) return false
+  // Equality is checked under both folds: a Turkish alias ("Doğru") needs the
+  // Turkish fold, while an English one ("TRUE") is folded by both. Multi-letter
+  // containment is only used for the Turkish-aware form, where the negation
+  // rule matters. No alias contains an ASCII `I`, so the I rule can never
+  // corrupt an English answer here.
+  const forms = answerForms(raw)
   const folded = turkishLower(raw)
+  // A negated/false answer is never true, even when a true alias appears too.
+  if (saysFalse(folded)) return false
   return TRUE_ALIASES.some((alias) => {
-    const v = turkishLower(alias)
-    if (folded === v) return true
-    if (v.length < 2) return false
-    if (!folded.includes(v)) return false
-    return !NEGATIONS.test(folded.split(v).join(''))
+    const aliasForms = answerForms(alias)
+    if (forms.turkish === aliasForms.turkish || forms.ascii === aliasForms.ascii) return true
+    if (aliasForms.turkish.length < 2) return false
+    if (!folded.includes(aliasForms.turkish)) return false
+    return !NEGATIONS.test(folded.split(aliasForms.turkish).join(''))
   })
 }
 

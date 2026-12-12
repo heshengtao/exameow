@@ -24,6 +24,12 @@ assertEqual(grade(q(QuestionType.FillBlank, '北京/Beijing'), '北京'), true, 
 assertEqual(grade(q(QuestionType.FillBlank, 'km/h'), 'km'), false, 'slash inside one answer is not an alternative')
 assertEqual(grade(q(QuestionType.FillBlank, '北京'), '上海'), false, 'different answer')
 assertEqual(grade(q(QuestionType.FillBlank, '北京'), ''), false, 'empty answer')
+// Neither fold may be global: English keeps the ASCII I, Turkish keeps ı/i.
+assertEqual(grade(q(QuestionType.FillBlank, 'insulin'), 'INSULIN'), true, 'ASCII-fold english answer')
+assertEqual(grade(q(QuestionType.FillBlank, 'ışık'), 'IŞIK'), true, 'Turkish-fold turkish answer')
+assertEqual(grade(q(QuestionType.FillBlank, 'istanbul'), 'İSTANBUL'), true, 'Turkish-fold dotted capital')
+assertEqual(grade(q(QuestionType.FillBlank, 'isik'), 'ışık'), false, 'answer grading is diacritic-sensitive')
+assertEqual(grade(q(QuestionType.FillBlank, 'siki'), 'sıkı'), false, 'answer grading keeps dotless i')
 
 // true_false: canonical values win, legacy exams still grade.
 assertEqual(grade(q(QuestionType.TrueFalse, 'True'), 'A'), true, 'canonical true + A')
@@ -32,6 +38,15 @@ assertEqual(grade(q(QuestionType.TrueFalse, 'False'), 'B'), true, 'canonical fal
 assertEqual(grade(q(QuestionType.TrueFalse, 'FALSE'), 'B'), true, 'legacy FALSE is false')
 assertEqual(grade(q(QuestionType.TrueFalse, '对'), 'A'), true, 'legacy 对')
 assertEqual(grade(q(QuestionType.TrueFalse, '不正确'), 'B'), true, 'negated legacy')
+assertEqual(grade(q(QuestionType.TrueFalse, 'True'), 'DOĞRU'), true, 'Turkish true')
+assertEqual(grade(q(QuestionType.TrueFalse, 'False'), 'Doğru'), false, 'Turkish true is not false')
+assertEqual(grade(q(QuestionType.TrueFalse, 'False'), 'YANLIŞ'), true, 'Turkish false')
+assertEqual(grade(q(QuestionType.TrueFalse, 'True'), ''), false, 'empty true/false answer')
+// Turkish negation wins over the `doğru` substring, exactly like the app.
+assertEqual(grade(q(QuestionType.TrueFalse, 'True'), 'Doğru değil'), false, 'Turkish negation is not true')
+assertEqual(grade(q(QuestionType.TrueFalse, 'False'), 'Doğru değil'), true, 'Turkish negation means false')
+assertEqual(grade(q(QuestionType.TrueFalse, 'True'), 'Doğru/False'), false, 'mixed answer is not true')
+assertEqual(grade(q(QuestionType.TrueFalse, 'False'), 'Yalnış'), true, 'misspelled yanlış is false')
 
 // choice types unchanged.
 assertEqual(grade(q(QuestionType.SingleChoice, 'B'), 'B'), true, 'single choice')

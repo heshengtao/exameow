@@ -65,6 +65,42 @@ test('a blank answer is never graded as correct', () => {
   assert.equal(gradeTrueFalse('   ', 'False'), null)
 })
 
+test('Turkish true/false spellings are accepted, empty and other words are not', () => {
+  for (const answer of ['DOĞRU', 'Doğru', 'doğru', 'TRUE', 'True', 'A', '√']) {
+    assert.equal(isTrueAnswer(answer), true, answer)
+    assert.equal(canonicalTrueFalseAnswer(answer), 'True', answer)
+  }
+  for (const answer of ['', '   ', 'BELKI', 'belki', 'BELKİ', 'B', '×', 'Yanlış', 'YANLIŞ']) {
+    assert.equal(isTrueAnswer(answer), false, answer)
+    assert.equal(canonicalTrueFalseAnswer(answer), 'False', answer)
+  }
+  // Grading a blank Turkish answer is "unanswered", not wrong.
+  assert.equal(gradeTrueFalse('', 'DOĞRU'), null)
+  assert.equal(gradeTrueFalse('A', 'DOĞRU'), true)
+  assert.equal(gradeTrueFalse('B', 'DOĞRU'), false)
+})
+
+test('Turkish negation wins over the doğru substring', () => {
+  assert.equal(isTrueAnswer('Doğru'), true)
+  assert.equal(isTrueAnswer('DOĞRU'), true)
+  // "not true" is false, not true.
+  assert.equal(isTrueAnswer('Doğru değil'), false)
+  assert.equal(isTrueAnswer('DOĞRU DEĞİL'), false)
+  assert.equal(isTrueAnswer('Yanlış değil'), false)
+  // Explicit false spellings never read as true.
+  assert.equal(isTrueAnswer('Yanlış'), false)
+  assert.equal(isTrueAnswer('YANLIŞ'), false)
+  assert.equal(isTrueAnswer('Yalnış'), false) // common misspelling
+  assert.equal(isTrueAnswer('Hayır'), false)
+  // A true and a false marker together is ambiguous, so never true.
+  assert.equal(isTrueAnswer('Doğru/False'), false)
+  assert.equal(isTrueAnswer('Doğru/×'), false)
+  // Canonicalisation and grading follow the same rule.
+  assert.equal(canonicalTrueFalseAnswer('Doğru değil'), 'False')
+  assert.equal(gradeTrueFalse('A', 'Doğru değil'), false)
+  assert.equal(gradeTrueFalse('B', 'Doğru değil'), true)
+})
+
 test('the rendered correct option matches the graded answer', () => {
   assert.equal(trueFalseLetter('False'), 'B')
   assert.equal(trueFalseLetter('错误'), 'B')
