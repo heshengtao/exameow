@@ -233,6 +233,45 @@ fn test_extract_pdf_preserves_turkish_characters() {
     assert!(text.contains("ışık"), "lowercase ışık missing");
     assert!(text.contains("Öğrenciler"), "Öğrenciler missing");
     assert!(text.contains("12.12.2026"), "Turkish date missing");
+
+    // Whole words from the fixture: any rewriting inside a sentence (for
+    // example the removed dehyphenation of a compound) would break these.
+    for word in [
+        "düzenli",
+        "çalışmalıdır",
+        "özgürlük",
+        "Bilgisi",
+        "Aşağıdakilerden",
+        "harfle",
+        "başarılı",
+    ] {
+        assert!(text.contains(word), "word {word:?} was altered: {text:?}");
+    }
+}
+
+/// Two-page fixture: page one ends with "kelime-", page two begins with
+/// "sonu ile devam ...". Page order must survive, and the page boundary must
+/// never be welded into a word — the removed dehyphenation ran *after* the
+/// pages had been concatenated and turned exactly this into "kelimesonu".
+#[test]
+fn test_extract_pdf_keeps_pages_apart() {
+    let text = extract_pdf("tests/fixtures/two_pages_hyphen.pdf").unwrap();
+
+    let first = text.find("Page one").expect("page one text missing");
+    let second = text.find("Page two").expect("page two text missing");
+    assert!(first < second, "page order lost: {text:?}");
+
+    assert!(!text.contains("kelimesonu"), "page boundary was welded: {text:?}");
+    assert!(text.contains("kelime-"), "hyphen from page one was dropped: {text:?}");
+
+    // The blank line between pages is the only page marker the prompt gets.
+    let hyphen = text.find("kelime-").unwrap();
+    let next_page = text.find("sonu ile devam").expect("page two body missing");
+    assert!(hyphen < next_page, "page two must follow page one: {text:?}");
+    assert!(
+        text[hyphen..next_page].contains('\n'),
+        "pages must stay on separate lines: {text:?}"
+    );
 }
 
 #[test]

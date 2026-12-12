@@ -1,5 +1,6 @@
 import * as pdfjsLib from 'pdfjs-dist'
 import { recognizeImage } from './ocr'
+import { assemblePdfText, normalizePageText } from './pdfText'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -13,32 +14,6 @@ function renderScaleForViewport(viewport: { width: number; height: number }): nu
   const longSide = Math.max(viewport.width, viewport.height)
   if (longSide <= MAX_PDF_RENDER_SIDE) return 1
   return MAX_PDF_RENDER_SIDE / longSide
-}
-
-// macOS Quartz 生成的 PDF 常把汉字映射到 Kangxi 部首/CJK 兼容字符码点
-//（如 ⼈⼤⽹），视觉相同但码点不同，会严重影响搜题匹配，按 NFKC 归一化回标准汉字
-function normalizeCompatChars(s: string): string {
-  return s.replace(/[\u2E80-\u2EFF\u2F00-\u2FDF\uF900-\uFAFF]/g, (ch) => ch.normalize('NFKC'))
-}
-
-/**
- * Re-join words that a PDF line break hyphenated ("kelime-\nsonu" arrives as
- * "kelime- sonu" because text items are joined with a space).
- *
- * Only lowercase→lowercase joins are collapsed, mirroring the Rust parser
- * (`packages/core/src/parser/pdf.rs`): compounds with a capitalised second half
- * ("Türk- Alman"), list dashes ("- madde") and paragraphs are left untouched.
- */
-function joinHyphenatedWords(text: string): string {
-  let out = text
-  // Two passes are enough for the rare three-line hyphenation chain, and the
-  // loop stops as soon as nothing changes.
-  for (let pass = 0; pass < 3; pass += 1) {
-    const next = out.replace(/(\p{Ll})[-\u2010]\s+(\p{Ll})/gu, '$1$2')
-    if (next === out) break
-    out = next
-  }
-  return out
 }
 
 // page.getTextContent() 内部对 ReadableStream 做 for-await 迭代，
@@ -57,15 +32,7 @@ async function getPageText(page: any): Promise<string> {
   } finally {
     reader.releaseLock()
   }
-  return normalizeCompatChars(
-    joinHyphenatedWords(
-      items
-        .map((item: any) => item.str)
-        .join(' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-    )
-  )
+  return normalizePageText(items.map((item: any) => item.str))
 }
 
 export async function extractPdfText(file: File): Promise<string> {
@@ -82,7 +49,7 @@ export async function extractPdfText(file: File): Promise<string> {
       if (pageText) texts.push(pageText)
     }
 
-    return texts.join('\n\n')
+    return assemblePdfText(texts)
   } finally {
     await loadingTask.destroy()
   }
@@ -153,7 +120,7 @@ export async function extractPdfTextWithOcr(
       onProgress(i, total, ocrPages)
     }
 
-    return texts.join('\n\n')
+    return assemblePdfText(texts)
   } finally {
     await loadingTask.destroy()
   }

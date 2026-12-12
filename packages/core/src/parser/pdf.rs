@@ -20,64 +20,38 @@ fn normalize_compat_chars(s: &str) -> String {
         .collect()
 }
 
-/// Join words that a PDF line break split across a hyphen ("kelime-\nsonu" →
-/// "kelimesonu").
+/// Clean one page of extracted text: trim the edges and repair CJK
+/// compatibility code points. Nothing else.
 ///
-/// Only joins when the character before the hyphen and the first character of
-/// the next line are both lowercase letters. That keeps genuine compounds whose
-/// second half is capitalised ("Türk-\nAlman") intact and never touches list
-/// markers or paragraphs, so paragraph structure is preserved. Over-eager
-/// joining is worse than a stray hyphen: it silently corrupts the source text
-/// the model is asked to read.
-fn join_hyphenated_lines(text: &str) -> String {
-    let lines: Vec<&str> = text
-        .split('\n')
-        .map(|line| line.trim_end_matches('\r'))
-        .collect();
-    let mut out = String::with_capacity(text.len());
-    let mut i = 0;
-    let mut first_line = true;
-
-    while i < lines.len() {
-        let mut current = lines[i].to_string();
-        // Chain merges so "kelime-\nson-\nu" also collapses to one word.
-        while i + 1 < lines.len() && ends_with_hyphen(&current) {
-            let next = lines[i + 1].trim_start();
-            if !next.chars().next().is_some_and(char::is_lowercase) {
-                break;
-            }
-            current.pop(); // drop the hyphen
-            current.push_str(next);
-            i += 1;
-        }
-
-        if !first_line {
-            out.push('\n');
-        }
-        out.push_str(&current);
-        first_line = false;
-        i += 1;
-    }
-
-    out
+/// This used to also re-join hyphenated line breaks ("kelime-\nsonu" →
+/// "kelimesonu"). That rule cannot be made safe: the same shape is produced by
+/// genuine compounds ("self-\nestem", "e-\nposta"), numeric ranges
+/// ("2019-\n2020"), URLs, code and chemical names, and it only looked at
+/// lowercase letters. Worse, it ran *after* the pages had been concatenated, so
+/// a hyphen at the end of one page could swallow the first word of the next.
+///
+/// The source text is the input of record — the AI prompt and the question text
+/// are built from it. A leftover hyphen is visible and harmless; a silently
+/// rewritten word is a corrupt exam question. So the line breaks, and the
+/// hyphens in front of them, are kept verbatim.
+fn clean_page_text(raw: &str) -> String {
+    normalize_compat_chars(raw.trim())
 }
 
-/// `true` when joining this line with the next one is even possible: it ends
-/// with a hyphen that follows a lowercase letter ("kelime-", not "- madde").
-fn ends_with_hyphen(line: &str) -> bool {
-    let mut chars = line.chars().rev();
-    let Some('-') = chars.next() else { return false };
-    chars.next().is_some_and(char::is_lowercase)
+/// Join cleaned pages in document order, one blank line between pages.
+///
+/// The blank line is the only page marker the model gets; it also guarantees
+/// that nothing is ever joined across a page boundary.
+fn concatenate_pages(pages: &[String]) -> String {
+    pages.join("\n\n")
 }
 
 pub fn extract_pdf(path: &str) -> Result<String, ParserError> {
     match extract_via_lopdf(path) {
-        Ok(text) if !text.trim().is_empty() => {
-            return Ok(join_hyphenated_lines(&normalize_compat_chars(&text)))
-        }
+        Ok(text) if !text.trim().is_empty() => return Ok(text),
         Ok(_) | Err(_) => {}
     }
-    extract_via_pdf_extract(path).map(|t| join_hyphenated_lines(&normalize_compat_chars(&t)))
+    extract_via_pdf_extract(path).map(|t| normalize_compat_chars(&t))
 }
 
 fn extract_via_lopdf(path: &str) -> Result<String, ParserError> {
@@ -90,7 +64,7 @@ fn extract_via_lopdf(path: &str) -> Result<String, ParserError> {
     for page_num in 1..=total as u32 {
         match doc.extract_text(&[page_num]) {
             Ok(text) => {
-                let cleaned = text.trim().to_string();
+                let cleaned = clean_page_text(&text);
                 if !cleaned.is_empty() {
                     texts.push(cleaned);
                 }
@@ -101,7 +75,7 @@ fn extract_via_lopdf(path: &str) -> Result<String, ParserError> {
         }
     }
 
-    let result = texts.join("\n");
+    let result = concatenate_pages(&texts);
     if result.trim().is_empty() {
         return Err(ParserError::Parse("lopdf: no extractable text".to_string()));
     }
@@ -131,32 +105,83 @@ mod tests {
         assert_eq!(normalize_compat_chars(sample), sample);
     }
 
+    /// Per-page cleaning is the only place extracted text is rewritten, and it
+    /// must not rewrite line breaks. Each sample below is either a word that a
+    /// PDF genuinely hyphenated at the line end or a structure marker that the
+    /// removed dehyphenation rule used to corrupt.
     #[test]
-    fn hyphenated_line_break_is_joined() {
-        assert_eq!(join_hyphenated_lines("kelime-\nsonu"), "kelimesonu");
-        assert_eq!(
-            join_hyphenated_lines("Türkçe bir ke-\nlimenin devamı"),
-            "Türkçe bir kelimenin devamı"
-        );
-        // Chains of hyphenated lines.
-        assert_eq!(join_hyphenated_lines("ke-\nli-\nme"), "kelime");
+    fn hyphenated_line_breaks_are_kept_verbatim() {
+        let samples = [
+            "kelime-\nsonu",            // Turkish word wrapped mid-word
+            "self-\nestem",             // English compound wrapped mid-word
+            "e-\nposta",                // Turkish compound written with a hyphen
+            "2019-\n2020",              // numeric range
+            "madde\n- alt madde",       // bullet list item
+            "Türk-\nAlman",             // compound with a capitalised half
+            "Bir başlık-\nDevam",       // heading wrapped after a hyphen
+            "https://ornek.test/a-\nb", // URL split across lines
+            "kod: a-1",                 // code fragment, no line break at all
+            "bitti -\nsonra",           // punctuation dash with a space in front
+            "2019–\n2020",              // en dash
+            "ısı —\nölçüm",             // em dash
+        ];
+        for sample in samples {
+            assert_eq!(
+                clean_page_text(sample),
+                sample,
+                "line breaks and hyphens are source text, not formatting: {sample:?}"
+            );
+        }
     }
 
+    /// Text with no hyphen at all must come back byte for byte, including
+    /// paragraphs, Turkish letters and dates.
     #[test]
-    fn uppercase_continuation_and_lists_keep_their_hyphen() {
-        // Genuine compound split across lines: second half is capitalised.
-        assert_eq!(join_hyphenated_lines("Türk-\nAlman"), "Türk-\nAlman");
-        // List marker / dash at line start is not a hyphenated word.
-        assert_eq!(join_hyphenated_lines("madde\n- alt madde"), "madde\n- alt madde");
-        // A dash after a lowercase word (as a punctuation dash) is kept.
-        assert_eq!(join_hyphenated_lines("bitti -\nsonra"), "bitti -\nsonra");
-    }
-
-    #[test]
-    fn paragraphs_are_not_merged() {
+    fn text_without_hyphens_is_unchanged() {
         let text = "Birinci paragraf.\n\nİkinci paragraf.\nÜçüncü satır.";
-        assert_eq!(join_hyphenated_lines(text), text);
-        // Trailing hyphen at end of document is preserved verbatim.
-        assert_eq!(join_hyphenated_lines("kelime-"), "kelime-");
+        assert_eq!(clean_page_text(text), text);
+        let plain = "ÇĞİÖŞÜ çğıöşü 12.12.2026";
+        assert_eq!(clean_page_text(plain), plain);
+    }
+
+    /// The one rewrite that remains: Kangxi radicals and CJK compatibility
+    /// ideographs become standard Han characters (macOS Quartz PDFs).
+    #[test]
+    fn compat_normalisation_still_repairs_cjk_radicals() {
+        assert_eq!(clean_page_text("⼈⼤⽹"), "人大网");
+    }
+
+    /// A hyphen at the end of a page must never reach the first word of the
+    /// next page: pages are separated by a blank line and are never merged.
+    #[test]
+    fn page_boundaries_are_never_joined() {
+        let pages = vec![
+            "Birinci sayfa: kelime-".to_string(),
+            "sonu ile devam eder.".to_string(),
+        ];
+        let text = concatenate_pages(&pages);
+        assert_eq!(text, "Birinci sayfa: kelime-\n\nsonu ile devam eder.");
+        assert!(!text.contains("kelimesonu"), "pages were welded: {text:?}");
+        assert!(
+            !text.contains("kelime-\nsonu"),
+            "page boundary must stay a blank line: {text:?}"
+        );
+    }
+
+    /// Page order follows the document order of the file. Empty pages are
+    /// dropped before concatenation, so no double blank line is produced.
+    #[test]
+    fn pages_keep_document_order() {
+        let pages = vec![
+            "Birinci sayfa.".to_string(),
+            "İkinci sayfa.".to_string(),
+            "Üçüncü sayfa.".to_string(),
+        ];
+        let text = concatenate_pages(&pages);
+        assert_eq!(text, "Birinci sayfa.\n\nİkinci sayfa.\n\nÜçüncü sayfa.");
+        let first = text.find("Birinci").unwrap();
+        let second = text.find("İkinci").unwrap();
+        let third = text.find("Üçüncü").unwrap();
+        assert!(first < second && second < third);
     }
 }
