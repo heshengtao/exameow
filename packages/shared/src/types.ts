@@ -224,6 +224,18 @@ export interface AIRequestOptions {
 
 export interface ModelInfo {
   id: string
+  /** Human-readable display name when the provider returns one. */
+  name?: string
+  /** Model kind (for example `chat`); used to filter non-chat OpenCode models. */
+  type?: string
+  /**
+   * Provider capability metadata. OpenCode reports whether a model accepts
+   * `temperature` and which reasoning-effort values it supports.
+   */
+  capabilities?: {
+    temperature?: boolean
+    reasoning?: { supported?: boolean; effort?: string[] }
+  }
 }
 
 export interface AnswerResult {

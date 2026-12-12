@@ -1,6 +1,7 @@
 use crate::error::CoreError;
 use super::chat::{ChatMessage, FunctionCall, ToolCall, ToolDefinition};
 use super::models::{ModelInfo, ModelsResponse};
+use super::opencode;
 use super::options::AIRequestOptions;
 use futures_util::{Stream, StreamExt};
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
@@ -10,6 +11,17 @@ use std::pin::Pin;
 pub enum ChatStreamChunk {
     Text(String),
     ToolCalls(Vec<ToolCall>),
+}
+
+/// OpenCode marks a model as free with an input price of `0`; those models are
+/// restricted to OpenCode's own client, so they must not appear in the picker.
+fn is_free_model(model: &ModelInfo) -> bool {
+    model
+        .cost
+        .as_ref()
+        .and_then(|cost| cost.pointer("/text/input/price"))
+        .and_then(|price| price.as_f64())
+        .is_some_and(|price| price <= 0.0)
 }
 
 /// AI 请求超时(秒),默认 600s 以兼容响应较慢的自托管网关/大文档生成;
@@ -57,12 +69,23 @@ impl AIClient {
         Ok(self)
     }
 
+    /// Attach bearer auth plus the headers OpenCode expects (stable session id
+    /// and a client-identifying User-Agent). Other providers are untouched.
+    fn authorized(&self, request: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+        let request = request.header(AUTHORIZATION, format!("Bearer {}", self.api_key));
+        if opencode::is_opencode_endpoint(&self.endpoint) {
+            request
+                .header("x-opencode-session", opencode::session_id())
+                .header(reqwest::header::USER_AGENT, opencode::USER_AGENT)
+        } else {
+            request
+        }
+    }
+
     pub async fn fetch_models(&self) -> Result<Vec<ModelInfo>, CoreError> {
         let url = format!("{}/models", self.endpoint);
         let response = self
-            .client
-            .get(&url)
-            .header(AUTHORIZATION, format!("Bearer {}", self.api_key))
+            .authorized(self.client.get(&url))
             .timeout(std::time::Duration::from_secs(15))
             .send()
             .await?;
@@ -74,7 +97,17 @@ impl AIClient {
         }
 
         let models_response: ModelsResponse = response.json().await?;
-        Ok(models_response.data)
+        let mut models = models_response.data;
+        if opencode::is_opencode_endpoint(&self.endpoint) {
+            // The OpenCode catalog also lists image/embedding/decision models;
+            // this app only generates text, so keep chat models (and entries
+            // that omit the kind, as OpenAI-compatible providers usually do).
+            models.retain(|model| model.kind.as_deref().map_or(true, |kind| kind == "chat"));
+            // Free-tier chat models only work inside OpenCode itself; every
+            // third-party client gets HTTP 403, so never offer them here.
+            models.retain(|model| !is_free_model(model));
+        }
+        Ok(models)
     }
 
     pub async fn chat(
@@ -211,9 +244,7 @@ impl AIClient {
 
         let url = format!("{}/chat/completions", self.endpoint);
         let response = self
-            .client
-            .post(&url)
-            .header(AUTHORIZATION, format!("Bearer {}", self.api_key))
+            .authorized(self.client.post(&url))
             .header(CONTENT_TYPE, "application/json")
             .json(&body)
             .timeout(std::time::Duration::from_secs(timeout))
@@ -314,12 +345,16 @@ impl AIClient {
         for attempt in 0..=retries {
             match self.post_chat_once(&body, timeout).await {
                 Ok(content) => return Ok(content),
-                Err((error, retryable)) => {
+                Err((error, retryable, retry_after)) => {
                     if !retryable || attempt == retries {
                         return Err(error);
                     }
                     last_error = Some(error);
-                    tokio::time::sleep(std::time::Duration::from_secs(u64::from(attempt + 1))).await;
+                    // A 429 may carry Retry-After; wait at least that long (the
+                    // attempt itself is not retried when the hint is very large).
+                    let backoff = u64::from(attempt + 1);
+                    let wait = retry_after.map_or(backoff, |secs| secs.max(backoff));
+                    tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
                 }
             }
         }
@@ -330,17 +365,15 @@ impl AIClient {
         &self,
         body: &serde_json::Value,
         timeout_secs: u64,
-    ) -> Result<String, (CoreError, bool)> {
-        fn transport_error(error: reqwest::Error) -> (CoreError, bool) {
+    ) -> Result<String, (CoreError, bool, Option<u64>)> {
+        fn transport_error(error: reqwest::Error) -> (CoreError, bool, Option<u64>) {
             let retryable = error.is_timeout() || error.is_connect() || error.is_body();
-            (error.into(), retryable)
+            (error.into(), retryable, None)
         }
 
         let url = format!("{}/chat/completions", self.endpoint);
         let response = self
-            .client
-            .post(&url)
-            .header(AUTHORIZATION, format!("Bearer {}", self.api_key))
+            .authorized(self.client.post(&url))
             .header(CONTENT_TYPE, "application/json")
             .json(body)
             .timeout(std::time::Duration::from_secs(timeout_secs))
@@ -349,25 +382,138 @@ impl AIClient {
             .map_err(transport_error)?;
 
         let status = response.status();
+        let retry_after = retry_after_secs(response.headers());
         let text = response.text().await.map_err(transport_error)?;
 
         if !status.is_success() {
-            let retryable = status.as_u16() == 408
+            // Don't retry a rate limit that asks for a very long wait: that is
+            // effectively an exhausted quota and retrying would only waste time.
+            let retryable = (status.as_u16() == 408
                 || status.as_u16() == 429
-                || status.is_server_error();
-            return Err((CoreError::AI(format!("HTTP {status}: {text}")), retryable));
+                || status.is_server_error())
+                && retry_after.map_or(true, |secs| secs <= MAX_RETRY_AFTER_SECS);
+            return Err((
+                CoreError::AI(format!("HTTP {status}: {text}")),
+                retryable,
+                retry_after,
+            ));
         }
 
         let json: serde_json::Value =
-            serde_json::from_str(&text).map_err(|e| (e.into(), false))?;
-        let content = json["choices"][0]["message"]["content"]
+            serde_json::from_str(&text).map_err(|e| (e.into(), false, None))?;
+        let choice = &json["choices"][0];
+        let content = choice["message"]["content"]
             .as_str()
             .unwrap_or("")
             .to_string();
 
         if content.trim().is_empty() {
-            return Err((CoreError::AI("empty response from AI".to_string()), false));
+            let message = if choice["finish_reason"].as_str() == Some("length") {
+                "AI response was truncated (finish_reason=length); raise the max output tokens"
+            } else {
+                "empty response from AI"
+            };
+            return Err((CoreError::AI(message.to_string()), false, None));
         }
         Ok(content)
+    }
+}
+
+/// Longest Retry-After we are willing to wait for inside one request.
+const MAX_RETRY_AFTER_SECS: u64 = 30;
+
+fn retry_after_secs(headers: &reqwest::header::HeaderMap) -> Option<u64> {
+    headers
+        .get(reqwest::header::RETRY_AFTER)?
+        .to_str()
+        .ok()?
+        .trim()
+        .parse::<u64>()
+        .ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strips_a_trailing_chat_completions_suffix_once() {
+        let client = AIClient::new("https://opencode.ai/inference/openai/v1/chat/completions", "k");
+        assert_eq!(client.endpoint, "https://opencode.ai/inference/openai/v1");
+        assert_eq!(
+            format!("{}/chat/completions", client.endpoint),
+            "https://opencode.ai/inference/openai/v1/chat/completions"
+        );
+        assert!(!client.endpoint.contains("/v1/v1"));
+    }
+
+    #[test]
+    fn keeps_a_plain_base_url_unchanged() {
+        let client = AIClient::new(opencode::GO_BASE, "k");
+        assert_eq!(client.endpoint, opencode::GO_BASE);
+        assert_eq!(
+            format!("{}/models", client.endpoint),
+            "https://opencode.ai/inference/go/openai/v1/models"
+        );
+    }
+
+    #[test]
+    fn opencode_requests_carry_the_session_and_user_agent() {
+        let client = AIClient::new(opencode::ZEN_BASE, "k");
+        let request = client
+            .authorized(client.client.get("https://example.test/"))
+            .build()
+            .expect("request builds");
+        assert_eq!(
+            request.headers().get("x-opencode-session").unwrap(),
+            opencode::session_id()
+        );
+        assert_eq!(
+            request.headers().get(reqwest::header::USER_AGENT).unwrap(),
+            opencode::USER_AGENT
+        );
+        assert_eq!(request.headers().get(AUTHORIZATION).unwrap(), "Bearer k");
+    }
+
+    #[test]
+    fn other_providers_get_no_opencode_headers() {
+        let client = AIClient::new("https://api.example.com/v1", "k");
+        let request = client
+            .authorized(client.client.get("https://example.test/"))
+            .build()
+            .expect("request builds");
+        assert!(request.headers().get("x-opencode-session").is_none());
+        assert_eq!(request.headers().get(AUTHORIZATION).unwrap(), "Bearer k");
+    }
+
+    #[test]
+    fn parses_retry_after_seconds_only() {
+        let mut headers = reqwest::header::HeaderMap::new();
+        assert_eq!(retry_after_secs(&headers), None);
+        headers.insert(reqwest::header::RETRY_AFTER, "17".parse().unwrap());
+        assert_eq!(retry_after_secs(&headers), Some(17));
+        headers.insert(reqwest::header::RETRY_AFTER, "later".parse().unwrap());
+        assert_eq!(retry_after_secs(&headers), None);
+    }
+
+    #[test]
+    fn detects_free_opencode_models_by_zero_input_price() {
+        let free: ModelInfo = serde_json::from_value(serde_json::json!({
+            "id": "deepseek-v4.1-flash-free",
+            "type": "chat",
+            "cost": { "text": { "input": { "price": 0 } } }
+        }))
+        .unwrap();
+        let paid: ModelInfo = serde_json::from_value(serde_json::json!({
+            "id": "deepseek-v4.1-flash",
+            "type": "chat",
+            "cost": { "text": { "input": { "price": 0.12 } } }
+        }))
+        .unwrap();
+        let unknown: ModelInfo =
+            serde_json::from_value(serde_json::json!({ "id": "gpt-x" })).unwrap();
+        assert!(is_free_model(&free));
+        assert!(!is_free_model(&paid));
+        assert!(!is_free_model(&unknown));
     }
 }

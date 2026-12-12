@@ -1,4 +1,4 @@
-import { applyExtraPrompt, type AIConfig, type AIRequestOptions, type ChatMessage, type ToolCall, type ToolDefinition } from '@exameow/shared'
+import { applyExtraPrompt, openCodeRequestHeaders, type AIConfig, type AIRequestOptions, type ChatMessage, type ToolCall, type ToolDefinition } from '@exameow/shared'
 import { normalizeEndpoint } from './endpoint'
 import { consumeOpenAiSse, type ChatStreamHandlers } from './chatStream'
 
@@ -6,11 +6,22 @@ const FALLBACK_MAX_TOKENS = 16384
 
 export class AIHttpError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  /** Seconds from a Retry-After header, when the server sent one. */
+  retryAfter?: number
+  constructor(status: number, message: string, retryAfter?: number) {
     super(message)
     this.name = 'AIHttpError'
     this.status = status
+    this.retryAfter = retryAfter
   }
+}
+
+const MAX_RETRY_AFTER_SECS = 30
+
+function parseRetryAfter(header: string | null): number | undefined {
+  if (!header) return undefined
+  const seconds = Number(header.trim())
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined
 }
 
 export function isRetryableAIError(error: unknown): boolean {
@@ -66,8 +77,14 @@ export async function runAIRequest<T>(
       return result
     } catch (error) {
       if (signal?.aborted) throw abortError()
+      // A rate limit that asks for a very long wait is effectively an exhausted
+      // quota; retrying would only burn time, so surface it immediately.
+      const retryAfter =
+        error instanceof AIHttpError && error.status === 429 ? error.retryAfter : undefined
+      if (retryAfter !== undefined && retryAfter > MAX_RETRY_AFTER_SECS) throw error
       if (attempt >= options.retries || !isRetryableAIError(error)) throw error
-      await delay(1000 * (attempt + 1), signal)
+      const waitSeconds = retryAfter !== undefined ? Math.max(retryAfter, attempt + 1) : attempt + 1
+      await delay(1000 * waitSeconds, signal)
     } finally {
       if (timer) clearTimeout(timer)
       signal?.removeEventListener('abort', onAbort)
@@ -97,7 +114,7 @@ export async function chatRequest(
   if (options.max_tokens !== undefined) {
     body[options.token_parameter] = options.max_tokens
   } else if (fallbackMaxTokens !== undefined) {
-    body.max_tokens = fallbackMaxTokens
+    body[options.token_parameter] = fallbackMaxTokens
   }
   if (!options.omit_temperature && options.temperature !== undefined) {
     body.temperature = options.temperature
@@ -112,17 +129,26 @@ export async function chatRequest(
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${config.api_key}`,
+        ...openCodeRequestHeaders(config.endpoint),
       },
       body: JSON.stringify(body),
       signal: attemptSignal,
     })
     if (!res.ok) {
-      throw new AIHttpError(res.status, `HTTP ${res.status}: ${await res.text().catch(() => '')}`)
+      throw new AIHttpError(
+        res.status,
+        `HTTP ${res.status}: ${await res.text().catch(() => '')}`,
+        parseRetryAfter(res.headers.get('retry-after')),
+      )
     }
     const data = await res.json()
     const content = data.choices?.[0]?.message?.content
     if (typeof content !== 'string' || !content.trim()) {
-      throw new Error('AI returned empty response')
+      throw new Error(
+        data.choices?.[0]?.finish_reason === 'length'
+          ? 'AI response was truncated (finish_reason=length); raise the max output tokens'
+          : 'AI returned empty response',
+      )
     }
     return content
   }, options, signal)
@@ -169,7 +195,7 @@ export async function chatStreamDirect(
   if (options.max_tokens !== undefined) {
     body[options.token_parameter] = options.max_tokens
   } else {
-    body.max_tokens = FALLBACK_MAX_TOKENS
+    body[options.token_parameter] = FALLBACK_MAX_TOKENS
   }
   if (!options.omit_temperature && options.temperature !== undefined) {
     body.temperature = options.temperature
@@ -185,6 +211,7 @@ export async function chatStreamDirect(
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${config.api_key}`,
+        ...openCodeRequestHeaders(config.endpoint),
       },
       body: JSON.stringify(body),
       signal,
@@ -197,7 +224,11 @@ export async function chatStreamDirect(
 
   if (!res.ok) {
     handlers.onError(
-      new AIHttpError(res.status, `HTTP ${res.status}: ${await res.text().catch(() => '')}`),
+      new AIHttpError(
+        res.status,
+        `HTTP ${res.status}: ${await res.text().catch(() => '')}`,
+        parseRetryAfter(res.headers.get('retry-after')),
+      ),
     )
     return []
   }
