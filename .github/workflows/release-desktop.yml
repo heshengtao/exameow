@@ -50,11 +50,15 @@ jobs:
           - platform: windows-latest
             target: x86_64-pc-windows-msvc
             artifact: windows_amd64
-          - platform: macos-latest
+          # macos-latest maps to macos-26 (arm64). Building the x86_64 target
+          # there cross-compiled on the capacity-constrained arm64 pool and the
+          # v1.7.9 job was cancelled after 15min waiting for a runner. Pin both
+          # macOS images and build Intel natively on macos-26-intel.
+          - platform: macos-26
             target: aarch64-apple-darwin
             artifact: macos_arm64
             bundles: --bundles app
-          - platform: macos-latest
+          - platform: macos-26-intel
             target: x86_64-apple-darwin
             artifact: macos_amd64
             bundles: --bundles app
@@ -136,7 +140,7 @@ jobs:
         shell: pwsh
 
       - name: Collect macOS artifacts
-        if: matrix.platform == 'macos-latest'
+        if: startsWith(matrix.platform, 'macos')
         run: |
           mkdir -p dist
           APP_DIR="target/${{ matrix.target }}/release/bundle/macos"
