@@ -38,6 +38,7 @@ import {
   ArrowPathRoundedSquareIcon,
   ExclamationTriangleIcon,
   ChatBubbleLeftRightIcon,
+  ChevronDownIcon,
   PencilSquareIcon,
 } from '@heroicons/vue/24/outline'
 
@@ -80,6 +81,161 @@ const flashcardMode = ref<'exam' | 'flashcard'>('exam')
 const swipeContainer = ref<HTMLElement | null>(null)
 const scratchpad = ref<InstanceType<typeof ScratchPad> | null>(null)
 const showScratch = ref(false)
+const MODE_BAR_KEY = 'exameow-practice-modebar-collapsed'
+const SCRATCH_FAB_POS_KEY = 'exameow-scratch-fab-pos'
+const FAB_SIZE = 48
+const FAB_MARGIN = 8
+
+function loadModeBarCollapsed(): boolean {
+  try {
+    const saved = localStorage.getItem(MODE_BAR_KEY)
+    if (saved === '1') return true
+    if (saved === '0') return false
+  } catch {}
+  return typeof window !== 'undefined' ? window.innerWidth < 640 : false
+}
+
+const modeBarCollapsed = ref(loadModeBarCollapsed())
+
+function toggleModeBar() {
+  modeBarCollapsed.value = !modeBarCollapsed.value
+  try {
+    localStorage.setItem(MODE_BAR_KEY, modeBarCollapsed.value ? '1' : '0')
+  } catch {}
+}
+
+function clampFabPos(pos: { left: number; top: number }): { left: number; top: number } {
+  const maxLeft = Math.max(FAB_MARGIN, window.innerWidth - FAB_SIZE - FAB_MARGIN)
+  const maxTop = Math.max(FAB_MARGIN, window.innerHeight - FAB_SIZE - FAB_MARGIN)
+  return {
+    left: Math.min(Math.max(pos.left, FAB_MARGIN), maxLeft),
+    top: Math.min(Math.max(pos.top, FAB_MARGIN), maxTop),
+  }
+}
+
+function loadFabPos(): { left: number; top: number } | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = localStorage.getItem(SCRATCH_FAB_POS_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (
+      parsed &&
+      typeof parsed.left === 'number' &&
+      typeof parsed.top === 'number' &&
+      Number.isFinite(parsed.left) &&
+      Number.isFinite(parsed.top)
+    ) {
+      return clampFabPos({ left: parsed.left, top: parsed.top })
+    }
+  } catch {}
+  return null
+}
+
+const fabPos = ref<{ left: number; top: number } | null>(loadFabPos())
+let fabDrag: {
+  pointerId: number
+  startX: number
+  startY: number
+  startLeft: number
+  startTop: number
+  moved: boolean
+} | null = null
+let suppressFabClick = false
+
+const fabStyle = computed(() => {
+  const base = {
+    backgroundColor: 'rgb(var(--md-primary-container))',
+    color: 'rgb(var(--md-on-primary-container))',
+  }
+  if (!fabPos.value) return base
+  return {
+    ...base,
+    left: `${fabPos.value.left}px`,
+    top: `${fabPos.value.top}px`,
+    right: 'auto',
+    bottom: 'auto',
+  }
+})
+
+function onFabPointerDown(event: PointerEvent) {
+  if (event.pointerType === 'mouse' && event.button !== 0) return
+  const btn = event.currentTarget as HTMLElement
+  const rect = btn.getBoundingClientRect()
+  fabDrag = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    startLeft: rect.left,
+    startTop: rect.top,
+    moved: false,
+  }
+  suppressFabClick = false
+  try {
+    btn.setPointerCapture(event.pointerId)
+  } catch {}
+}
+
+function onFabPointerMove(event: PointerEvent) {
+  if (!fabDrag || fabDrag.pointerId !== event.pointerId) return
+  const dx = event.clientX - fabDrag.startX
+  const dy = event.clientY - fabDrag.startY
+  if (!fabDrag.moved && Math.hypot(dx, dy) < 6) return
+  fabDrag.moved = true
+  fabPos.value = clampFabPos({
+    left: fabDrag.startLeft + dx,
+    top: fabDrag.startTop + dy,
+  })
+}
+
+function onFabPointerUp(event: PointerEvent) {
+  if (!fabDrag || fabDrag.pointerId !== event.pointerId) return
+  const btn = event.currentTarget as HTMLElement
+  try {
+    btn.releasePointerCapture(event.pointerId)
+  } catch {}
+  const moved = fabDrag.moved
+  fabDrag = null
+  if (moved) {
+    suppressFabClick = true
+    if (fabPos.value) {
+      try {
+        localStorage.setItem(SCRATCH_FAB_POS_KEY, JSON.stringify(fabPos.value))
+      } catch {}
+    }
+  } else {
+    scratchpad.value?.open()
+  }
+}
+
+function onFabPointerCancel(event: PointerEvent) {
+  if (!fabDrag || fabDrag.pointerId !== event.pointerId) return
+  const btn = event.currentTarget as HTMLElement
+  try {
+    btn.releasePointerCapture(event.pointerId)
+  } catch {}
+  fabDrag = null
+}
+
+function onFabClick(event: MouseEvent) {
+  if (suppressFabClick) {
+    event.preventDefault()
+    event.stopPropagation()
+    suppressFabClick = false
+    return
+  }
+  // Keyboard activation (Enter/Space) fires click without pointer events.
+  if (event.detail === 0) {
+    scratchpad.value?.open()
+  }
+}
+
+function onPracticeResize() {
+  if (fabPos.value) {
+    fabPos.value = clampFabPos(fabPos.value)
+  }
+}
+
 const scratchKey = computed(() => {
   const session = practiceStore.session
   const current = practiceStore.currentQuestion
@@ -108,12 +264,12 @@ function doNavigate(dir: 'next' | 'prev') {
   }
 }
 
-function triggerNav(dir: 'next' | 'prev', fromGesture: boolean) {
-  if (animating.value) return
-  if (dir === 'prev' && practiceStore.isFirstQuestion) return
+function triggerNav(dir: 'next' | 'prev', fromGesture: boolean): boolean {
+  if (animating.value) return false
+  if (dir === 'prev' && practiceStore.isFirstQuestion) return false
   if (dir === 'next' && practiceStore.isLastQuestion) {
     showSubmitConfirm.value = true
-    return
+    return false
   }
   if (fromGesture) {
     pendingDirection = dir
@@ -121,12 +277,14 @@ function triggerNav(dir: 'next' | 'prev', fromGesture: boolean) {
     doNavigate(dir)
     pendingDirection = null
   }
+  return true
 }
 
 function goPrev() {
   if (practiceStore.isFirstQuestion) return
-  triggerNav('prev', true)
-  triggerSlide('prev', 0)
+  if (triggerNav('prev', true)) {
+    triggerSlide('prev', 0)
+  }
 }
 
 function goNext() {
@@ -134,11 +292,12 @@ function goNext() {
     showSubmitConfirm.value = true
     return
   }
-  triggerNav('next', true)
-  triggerSlide('next', 0)
+  if (triggerNav('next', true)) {
+    triggerSlide('next', 0)
+  }
 }
 
-const { slideOffset, animating, triggerSlide, finishAnimation, attach, detach } = useSwipeNavigation(
+const { slideOffset, animating, transitioning, triggerSlide, finishAnimation, attach, detach } = useSwipeNavigation(
   (dir) => triggerNav(dir, true),
   (direction, offset, width) => {
     const target = direction === 'next'
@@ -148,9 +307,13 @@ const { slideOffset, animating, triggerSlide, finishAnimation, attach, detach } 
     void (swipeContainer.value?.offsetWidth)
     slideOffset.value = target
   },
+  {
+    canNavigate: (dir) => (dir === 'prev' ? !practiceStore.isFirstQuestion : true),
+  },
 )
 
-function onTransitionEnd() {
+function onTransitionEnd(e: TransitionEvent) {
+  if (e.target !== e.currentTarget || e.propertyName !== 'transform') return
   if (animating.value && pendingDirection) {
     const dir = pendingDirection
     pendingDirection = null
@@ -203,6 +366,7 @@ const resumeSessionHasWrong = computed(() => {
 })
 
 onMounted(() => {
+  window.addEventListener('resize', onPracticeResize)
   if (!configStore.configured) configStore.loadSaved()
   if (practiceStore.session) {
     wrongStore.syncSession(practiceStore.session)
@@ -226,6 +390,17 @@ watch([viewState, () => practiceStore.session], ([state]) => {
 })
 
 watch(
+  [viewState, () => practiceStore.session?.currentIndex],
+  ([state]) => {
+    if (state === 'practice') {
+      nextTick(() => {
+        window.scrollTo({ top: 0, behavior: 'auto' })
+      })
+    }
+  },
+)
+
+watch(
   [() => practiceStore.session?.currentIndex, () => practiceStore.session?.startedAt],
   () => {
     judgeAbort?.abort()
@@ -241,6 +416,7 @@ watch(
 )
 
 onUnmounted(() => {
+  window.removeEventListener('resize', onPracticeResize)
   judgeAbort?.abort()
   explainAbort?.abort()
   if (swipeContainer.value) {
@@ -760,7 +936,7 @@ function handleBack() {
 <template>
   <div>
     <!-- Header -->
-    <div class="flex items-center justify-between mb-4">
+    <div v-if="viewState !== 'practice'" class="flex items-center justify-between mb-4">
       <div>
         <h1 class="text-display-sm mb-1">{{ i18n.t('practiceTitle') }}</h1>
         <p class="text-body-lg" :style="{ color: 'rgb(var(--md-on-surface-variant))' }">
@@ -928,10 +1104,24 @@ function handleBack() {
 
     <!-- Practice View -->
     <template v-if="isView('practice') && practiceStore.session && practiceStore.currentQuestion">
-      <div ref="swipeContainer" class="space-y-4 cursor-grab select-none">
-        <!-- Progress Bar + Mode Toggle -->
-        <div class="card-outlined p-3">
-          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div ref="swipeContainer" class="space-y-3 overflow-x-hidden touch-pan-y overscroll-contain cursor-grab select-none">
+        <!-- Compact Progress + Collapsible Mode Toggle Bar -->
+        <div
+          class="rounded-2xl border px-2.5 py-2"
+          :style="{
+            borderColor: 'rgb(var(--md-outline-variant) / 0.6)',
+            backgroundColor: 'rgb(var(--md-surface-container-lowest))',
+          }"
+        >
+          <div class="flex items-center gap-2">
+            <button
+              class="btn-icon !w-8 !h-8 shrink-0"
+              :title="i18n.t('btnBack')"
+              :aria-label="i18n.t('btnBack')"
+              @click="handleBack"
+            >
+              <ArrowLeftIcon class="w-4 h-4 rtl:rotate-180" />
+            </button>
             <ProgressBar
               :mode="practiceStore.session.mode"
               :current="practiceStore.progress.current"
@@ -940,17 +1130,78 @@ function handleBack() {
               @open-sheet="showAnswerSheet = true"
               class="flex-1 min-w-0"
             />
-            <PracticeModeToggle
-              v-model="flashcardMode"
-            />
+            <!-- Desktop inline toggle (collapsible) -->
+            <div class="hidden sm:flex items-center gap-1.5 shrink-0">
+              <PracticeModeToggle
+                v-if="!modeBarCollapsed"
+                v-model="flashcardMode"
+              />
+              <button
+                v-else
+                type="button"
+                class="flex items-center gap-1 h-8 px-2.5 rounded-full text-xs font-medium transition-colors"
+                :style="{
+                  backgroundColor: 'rgb(var(--md-surface-container-high))',
+                  color: 'rgb(var(--md-on-surface-variant))',
+                }"
+                :title="i18n.t('practiceShowModeToggle')"
+                :aria-expanded="false"
+                @click="toggleModeBar"
+              >
+                <span class="truncate">{{ flashcardMode === 'exam' ? i18n.t('practiceModeExam') : i18n.t('practiceModeFlashcard') }}</span>
+                <ChevronDownIcon class="w-3.5 h-3.5 shrink-0" />
+              </button>
+              <button
+                v-if="!modeBarCollapsed"
+                type="button"
+                class="btn-icon !w-8 !h-8 shrink-0"
+                :title="i18n.t('practiceHideModeToggle')"
+                :aria-label="i18n.t('practiceHideModeToggle')"
+                :aria-expanded="true"
+                @click="toggleModeBar"
+              >
+                <ChevronDownIcon class="w-4 h-4 rotate-180 transition-transform duration-200" />
+              </button>
+            </div>
+            <!-- Mobile compact pill toggle -->
+            <button
+              type="button"
+              class="sm:hidden flex items-center gap-1 h-8 px-2.5 rounded-full text-xs font-medium shrink-0 transition-colors"
+              :style="{
+                backgroundColor: modeBarCollapsed
+                  ? 'rgb(var(--md-surface-container-high))'
+                  : 'rgb(var(--md-primary-container))',
+                color: modeBarCollapsed
+                  ? 'rgb(var(--md-on-surface-variant))'
+                  : 'rgb(var(--md-on-primary-container))',
+              }"
+              :aria-expanded="!modeBarCollapsed"
+              :aria-label="modeBarCollapsed ? i18n.t('practiceShowModeToggle') : i18n.t('practiceHideModeToggle')"
+              @click="toggleModeBar"
+            >
+              <span class="truncate">{{ flashcardMode === 'exam' ? i18n.t('practiceModeExam') : i18n.t('practiceModeFlashcard') }}</span>
+              <ChevronDownIcon
+                class="w-3.5 h-3.5 shrink-0 transition-transform duration-200"
+                :class="{ 'rotate-180': !modeBarCollapsed }"
+              />
+            </button>
+          </div>
+          <!-- Mobile expandable mode toggle drawer -->
+          <div
+            v-if="!modeBarCollapsed"
+            class="sm:hidden pt-2 mt-2 border-t flex justify-center"
+            :style="{ borderColor: 'rgb(var(--md-outline-variant) / 0.4)' }"
+          >
+            <PracticeModeToggle v-model="flashcardMode" />
           </div>
         </div>
 
         <!-- Question Card -->
         <div
+          class="overflow-x-hidden"
           :style="{
             transform: `translateX(${slideOffset}px)`,
-            transition: animating ? 'transform 0.28s cubic-bezier(0.2, 0, 0, 1)' : 'none',
+            transition: transitioning ? 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
           }"
           @transitionend="onTransitionEnd"
         >
@@ -1030,14 +1281,15 @@ function handleBack() {
     <button
       v-if="isView('practice') && practiceStore.session && !showScratch"
       type="button"
-      class="fixed z-40 right-3 sm:right-6 bottom-[calc(80px+env(safe-area-inset-bottom))] sm:bottom-6 flex items-center justify-center w-12 h-12 rounded-2xl shadow-lg transition-transform active:scale-95"
-      :style="{
-        backgroundColor: 'rgb(var(--md-primary-container))',
-        color: 'rgb(var(--md-on-primary-container))',
-      }"
+      class="fixed z-40 right-3 sm:right-6 bottom-[calc(148px+env(safe-area-inset-bottom))] sm:bottom-6 flex items-center justify-center w-12 h-12 rounded-2xl shadow-lg touch-none select-none cursor-grab active:cursor-grabbing active:scale-95 transition-transform"
+      :style="fabStyle"
       :title="i18n.t('scratchpadOpen')"
       :aria-label="i18n.t('scratchpadOpen')"
-      @click="scratchpad?.open()"
+      @pointerdown="onFabPointerDown"
+      @pointermove="onFabPointerMove"
+      @pointerup="onFabPointerUp"
+      @pointercancel="onFabPointerCancel"
+      @click="onFabClick"
     >
       <PencilSquareIcon class="w-5 h-5" />
     </button>

@@ -65,20 +65,27 @@ const viewportTick = ref(0)
 const dragPos = ref<{ left: number; top: number } | null>(null)
 const sheetHeight = ref<number | null>(null)
 let dragOffset = { x: 0, y: 0 }
-let dragStartY = 0
-let dragStartHeight = 0
 let dragPointer: number | null = null
+let resizeStartY = 0
+let resizeStartHeight = 0
+let resizePointer: number | null = null
 
 const panelStyle = computed(() => {
   void viewportTick.value
   const style: Record<string, string> = {}
+  const isMobile = window.innerWidth < 640
   if (dragPos.value) {
-    style.left = `${dragPos.value.left}px`
-    style.top = `${dragPos.value.top}px`
-    style.right = 'auto'
-    style.bottom = 'auto'
+    if (isMobile) {
+      style.top = `${dragPos.value.top}px`
+      style.bottom = 'auto'
+    } else {
+      style.left = `${dragPos.value.left}px`
+      style.top = `${dragPos.value.top}px`
+      style.right = 'auto'
+      style.bottom = 'auto'
+    }
   }
-  if (sheetHeight.value !== null && window.innerWidth < 640) {
+  if (sheetHeight.value !== null && isMobile) {
     style.height = `${sheetHeight.value}px`
     style.maxHeight = 'none'
   }
@@ -316,23 +323,18 @@ function pickWidth(width: number) {
 }
 
 /**
- * Header drag: on desktop it moves the sheet anywhere in the viewport, on
- * mobile it resizes the bottom sheet vertically (drag the grab handle).
+ * Header drag moves the sheet on both desktop (X/Y) and mobile (vertical, so
+ * users can slide it away from the bottom prev/next buttons). On mobile, a
+ * dedicated bottom handle resizes the sheet height.
  */
 function startDrag(event: PointerEvent) {
   if ((event.target as HTMLElement).closest('button')) return
   const panel = panelRef.value
   if (!panel) return
   dragPointer = event.pointerId
-  if (window.innerWidth < 640) {
-    dragStartY = event.clientY
-    dragStartHeight = panel.offsetHeight
-    sheetHeight.value = dragStartHeight
-  } else {
-    const rect = panel.getBoundingClientRect()
-    dragOffset = { x: event.clientX - rect.left, y: event.clientY - rect.top }
-    dragPos.value = { left: rect.left, top: rect.top }
-  }
+  const rect = panel.getBoundingClientRect()
+  dragOffset = { x: event.clientX - rect.left, y: event.clientY - rect.top }
+  dragPos.value = { left: rect.left, top: rect.top }
   try {
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
   } catch {
@@ -344,18 +346,16 @@ function startDrag(event: PointerEvent) {
 function moveDrag(event: PointerEvent) {
   if (dragPointer !== event.pointerId) return
   const panel = panelRef.value
-  if (!panel) return
-  if (window.innerWidth < 640) {
-    sheetHeight.value = clamp(
-      dragStartHeight + (dragStartY - event.clientY),
-      180,
-      window.innerHeight * 0.86,
-    )
-    return
-  }
-  if (!dragPos.value) return
+  if (!panel || !dragPos.value) return
   const panelWidth = panel.offsetWidth
   const panelHeight = panel.offsetHeight
+  if (window.innerWidth < 640) {
+    dragPos.value = {
+      left: 12,
+      top: clamp(event.clientY - dragOffset.y, 8, window.innerHeight - panelHeight - 8),
+    }
+    return
+  }
   dragPos.value = {
     left: clamp(event.clientX - dragOffset.x, 8, window.innerWidth - panelWidth - 8),
     top: clamp(event.clientY - dragOffset.y, 8, window.innerHeight - panelHeight - 8),
@@ -372,25 +372,69 @@ function endDrag(event: PointerEvent) {
   }
 }
 
+function startResize(event: PointerEvent) {
+  const panel = panelRef.value
+  if (!panel || window.innerWidth >= 640) return
+  resizePointer = event.pointerId
+  resizeStartY = event.clientY
+  resizeStartHeight = panel.offsetHeight
+  if (!dragPos.value) {
+    const rect = panel.getBoundingClientRect()
+    dragPos.value = { left: rect.left, top: rect.top }
+  }
+  try {
+    ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+  } catch {
+    /* ignore */
+  }
+  event.preventDefault()
+}
+
+function moveResize(event: PointerEvent) {
+  if (resizePointer !== event.pointerId) return
+  const top = dragPos.value?.top ?? 8
+  const maxHeight = Math.min(window.innerHeight * 0.82, window.innerHeight - top - 8)
+  sheetHeight.value = clamp(
+    resizeStartHeight + (event.clientY - resizeStartY),
+    180,
+    maxHeight,
+  )
+}
+
+function endResize(event: PointerEvent) {
+  if (resizePointer !== event.pointerId) return
+  resizePointer = null
+  try {
+    ;(event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId)
+  } catch {
+    /* ignore */
+  }
+}
+
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), Math.max(min, max))
 }
 
 function onWindowResize() {
   viewportTick.value += 1
-  // Crossing the mobile breakpoint drops the free-floating position so the
-  // sheet re-anchors to the bottom edge.
-  if (window.innerWidth < 640) dragPos.value = null
   const panel = panelRef.value
-  if (panel && sheetHeight.value !== null) {
-    sheetHeight.value = clamp(sheetHeight.value, 180, window.innerHeight * 0.86)
-    return
+  const isMobile = window.innerWidth < 640
+  if (panel && sheetHeight.value !== null && isMobile) {
+    sheetHeight.value = clamp(sheetHeight.value, 180, window.innerHeight * 0.82)
   }
   const position = dragPos.value
   if (!position || !panel) return
+  const panelHeight = panel.offsetHeight
+  if (isMobile) {
+    dragPos.value = {
+      left: 12,
+      top: clamp(position.top, 8, window.innerHeight - panelHeight - 8),
+    }
+    return
+  }
   dragPos.value = {
     left: clamp(position.left, 8, window.innerWidth - panel.offsetWidth - 8),
-    top: clamp(position.top, 8, window.innerHeight - panel.offsetHeight - 8),
+    top: clamp(position.top, 8, window.innerHeight - panelHeight - 8),
   }
 }
 
@@ -438,7 +482,7 @@ onBeforeUnmount(() => {
       <div
         v-if="open"
         ref="panelRef"
-        class="fixed z-[70] inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] h-[46dvh] max-h-[calc(100dvh-190px)] sm:inset-x-auto sm:right-6 sm:bottom-6 sm:h-[min(540px,calc(100dvh-8rem))] sm:max-h-none sm:w-[420px]"
+        class="fixed z-[70] inset-x-3 bottom-[calc(132px+env(safe-area-inset-bottom))] h-[42dvh] max-h-[calc(100dvh-160px)] sm:inset-x-auto sm:right-6 sm:bottom-6 sm:h-[min(540px,calc(100dvh-8rem))] sm:max-h-none sm:w-[420px]"
         :style="panelStyle"
       >
         <div
@@ -451,13 +495,13 @@ onBeforeUnmount(() => {
           <!-- Header -->
           <div
             class="relative flex h-12 shrink-0 touch-none items-center gap-1.5 px-3 pt-2 sm:h-11 sm:pt-0"
-            :class="dragPos ? 'cursor-grabbing' : 'sm:cursor-move'"
+            :class="dragPos ? 'cursor-grabbing' : 'cursor-grab sm:cursor-move'"
             :style="{ borderBottom: '1px solid rgb(var(--md-outline-variant) / 0.4)' }"
             @pointerdown="startDrag"
             @pointermove="moveDrag"
             @pointerup="endDrag"
             @pointercancel="endDrag"
-            @dblclick="dragPos = null"
+            @dblclick="dragPos = null; sheetHeight = null"
           >
             <span
               class="absolute left-1/2 top-1.5 h-1 w-10 -translate-x-1/2 rounded-full sm:hidden"
@@ -602,6 +646,21 @@ onBeforeUnmount(() => {
             >
               {{ i18n.t('scratchpadHint') }}
             </div>
+          </div>
+
+          <!-- Mobile bottom resize handle -->
+          <div
+            class="flex h-4 shrink-0 cursor-ns-resize touch-none items-center justify-center sm:hidden"
+            :style="{ borderTop: '1px solid rgb(var(--md-outline-variant) / 0.3)' }"
+            @pointerdown="startResize"
+            @pointermove="moveResize"
+            @pointerup="endResize"
+            @pointercancel="endResize"
+          >
+            <span
+              class="h-1 w-10 rounded-full"
+              :style="{ backgroundColor: 'rgb(var(--md-outline-variant))' }"
+            />
           </div>
         </div>
       </div>

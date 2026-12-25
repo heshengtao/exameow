@@ -244,10 +244,14 @@
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
   }
 
   body {
     @apply m-0 font-sans antialiased min-h-screen;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
     background-color: rgb(var(--md-surface));
     background-image: 
       radial-gradient(at 0% 0%, rgba(var(--md-primary) / 0.05) 0px, transparent 50%),
@@ -687,7 +691,7 @@
   /* ---- Mode Toggle Pill ---- */
 
 .mode-toggle-track {
-  @apply relative flex rounded-full p-1 border;
+  @apply relative grid grid-cols-2 rounded-full p-1 border;
   width: fit-content;
 }
 
@@ -698,8 +702,8 @@
 }
 
 .mode-toggle-option {
-  @apply relative z-10 flex-1 px-3 py-1.5 rounded-full text-center cursor-pointer select-none transition-colors duration-200;
-  min-width: 64px;
+  @apply relative z-10 px-4 py-1.5 rounded-full text-center cursor-pointer select-none transition-colors duration-200 whitespace-nowrap;
+  min-width: 72px;
   background: transparent;
   border: none;
   outline: none;

@@ -275,6 +275,8 @@ export interface LocaleMessages {
   practiceSeconds: string
   practiceModeExam: string
   practiceModeFlashcard: string
+  practiceShowModeToggle: string
+  practiceHideModeToggle: string
   practiceConfirmAnswer: string
   practiceClickToSubmit: string
   practiceCorrectAdvancing: string
@@ -931,6 +933,8 @@ export const zh: LocaleMessages = {
   practiceSeconds: '秒',
   practiceModeExam: '做题模式',
   practiceModeFlashcard: '背题模式',
+  practiceShowModeToggle: '展开模式切换',
+  practiceHideModeToggle: '收起模式切换',
   practiceConfirmAnswer: '确认答案',
   practiceClickToSubmit: '点击选项直接提交',
   practiceCorrectAdvancing: '回答正确，即将跳转...',
@@ -1563,6 +1567,8 @@ export const zhTW: LocaleMessages = {
   practiceSeconds: '秒',
   practiceModeExam: '做题模式',
   practiceModeFlashcard: '背题模式',
+  practiceShowModeToggle: '展开模式切换',
+  practiceHideModeToggle: '收起模式切换',
   practiceConfirmAnswer: '确认答案',
   practiceClickToSubmit: '点击选项直接提交',
   practiceCorrectAdvancing: '回答正确，即将跳转...',
@@ -2195,6 +2201,8 @@ export const en: LocaleMessages = {
   practiceSeconds: 'sec',
   practiceModeExam: 'Exam Mode',
   practiceModeFlashcard: 'Flashcard Mode',
+  practiceShowModeToggle: 'Show mode switcher',
+  practiceHideModeToggle: 'Collapse mode switcher',
   practiceConfirmAnswer: 'Confirm Answer',
   practiceClickToSubmit: 'Click option to submit',
   practiceCorrectAdvancing: 'Correct! Advancing...',
@@ -2827,6 +2835,8 @@ export const ja: LocaleMessages = {
   practiceSeconds: '秒',
   practiceModeExam: '試験モード',
   practiceModeFlashcard: '暗記カードモード',
+  practiceShowModeToggle: 'モード切替を表示',
+  practiceHideModeToggle: 'モード切替を折りたたむ',
   practiceConfirmAnswer: '回答を確定',
   practiceClickToSubmit: 'クリックして送信',
   practiceCorrectAdvancing: '正解！次へ進みます...',
@@ -3459,6 +3469,8 @@ export const ko: LocaleMessages = {
   practiceSeconds: 'sec',
   practiceModeExam: 'Exam Mode',
   practiceModeFlashcard: 'Flashcard Mode',
+  practiceShowModeToggle: 'Show mode switcher',
+  practiceHideModeToggle: 'Collapse mode switcher',
   practiceConfirmAnswer: 'Confirm Answer',
   practiceClickToSubmit: 'Click option to submit',
   practiceCorrectAdvancing: 'Correct! Advancing...',
@@ -4091,6 +4103,8 @@ export const es: LocaleMessages = {
   practiceSeconds: 'sec',
   practiceModeExam: 'Exam Mode',
   practiceModeFlashcard: 'Flashcard Mode',
+  practiceShowModeToggle: 'Show mode switcher',
+  practiceHideModeToggle: 'Collapse mode switcher',
   practiceConfirmAnswer: 'Confirm Answer',
   practiceClickToSubmit: 'Click option to submit',
   practiceCorrectAdvancing: 'Correct! Advancing...',
@@ -4723,6 +4737,8 @@ export const fr: LocaleMessages = {
   practiceSeconds: 'sec',
   practiceModeExam: 'Exam Mode',
   practiceModeFlashcard: 'Flashcard Mode',
+  practiceShowModeToggle: 'Show mode switcher',
+  practiceHideModeToggle: 'Collapse mode switcher',
   practiceConfirmAnswer: 'Confirm Answer',
   practiceClickToSubmit: 'Click option to submit',
   practiceCorrectAdvancing: 'Correct! Advancing...',
@@ -5355,6 +5371,8 @@ export const de: LocaleMessages = {
   practiceSeconds: 'sec',
   practiceModeExam: 'Exam Mode',
   practiceModeFlashcard: 'Flashcard Mode',
+  practiceShowModeToggle: 'Show mode switcher',
+  practiceHideModeToggle: 'Collapse mode switcher',
   practiceConfirmAnswer: 'Confirm Answer',
   practiceClickToSubmit: 'Click option to submit',
   practiceCorrectAdvancing: 'Correct! Advancing...',
@@ -5987,6 +6005,8 @@ export const ru: LocaleMessages = {
   practiceSeconds: 'sec',
   practiceModeExam: 'Exam Mode',
   practiceModeFlashcard: 'Flashcard Mode',
+  practiceShowModeToggle: 'Show mode switcher',
+  practiceHideModeToggle: 'Collapse mode switcher',
   practiceConfirmAnswer: 'Confirm Answer',
   practiceClickToSubmit: 'Click option to submit',
   practiceCorrectAdvancing: 'Correct! Advancing...',
@@ -6619,6 +6639,8 @@ export const ar: LocaleMessages = {
   practiceSeconds: 'sec',
   practiceModeExam: 'Exam Mode',
   practiceModeFlashcard: 'Flashcard Mode',
+  practiceShowModeToggle: 'Show mode switcher',
+  practiceHideModeToggle: 'Collapse mode switcher',
   practiceConfirmAnswer: 'Confirm Answer',
   practiceClickToSubmit: 'Click option to submit',
   practiceCorrectAdvancing: 'Correct! Advancing...',
