@@ -161,5 +161,16 @@ function parseQuestions(jsonStr: unknown): Question[] {
     throw new Error('AI returned empty questions array')
   }
 
-  return questions
+  const seen = new Set<string>()
+  return questions.map((question, index) => {
+    const rawId = typeof question.id === 'string' ? question.id.trim() : ''
+    const baseId = rawId || `q${index + 1}`
+    let uniqueId = baseId
+    let suffix = 2
+    while (seen.has(uniqueId)) {
+      uniqueId = `${baseId}-${suffix++}`
+    }
+    seen.add(uniqueId)
+    return uniqueId === question.id ? question : { ...question, id: uniqueId }
+  })
 }

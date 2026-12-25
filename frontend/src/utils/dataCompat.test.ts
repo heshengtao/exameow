@@ -1,6 +1,6 @@
 import { QuestionType } from '@exameow/shared'
 import type { Question } from '@exameow/shared'
-import { normalizeQuestion } from './dataCompat.ts'
+import { ensureUniqueQuestionIds, normalizeQuestion } from './dataCompat.ts'
 
 // Run with:
 //   JITI_ALIAS='{"@":"<repo>/frontend/src"}' npx jiti src/utils/dataCompat.test.ts
@@ -81,5 +81,44 @@ assertEqual(choice('北京', ['北京', '北京']).answer, '北京', 'ambiguous 
 
 // Grading then only ever sees letters, so clicks grade correctly.
 assertEqual(choice('北京', OPTS).answer, 'A', 'regraded after normalisation')
+
+// ---- issue #20: duplicate question IDs across batches ----
+const makeBlank = (id: string): Question => ({
+  id,
+  type: QuestionType.FillBlank,
+  stem: 'S',
+  options: [],
+  answer: 'A',
+  analysis: '',
+})
+// Simulate 35 questions generated in 18 + 8 + 9 batches, each restarting at q1.
+const batched = [
+  ...Array.from({ length: 18 }, (_, i) => makeBlank(`q${i + 1}`)),
+  ...Array.from({ length: 8 }, (_, i) => makeBlank(`q${i + 1}`)),
+  ...Array.from({ length: 9 }, (_, i) => makeBlank(`q${i + 1}`)),
+]
+const dedupedBatched = ensureUniqueQuestionIds(batched, 'q')
+assertEqual(new Set(dedupedBatched.map(q => q.id)).size, 35, '35 unique IDs across batches')
+assertEqual(dedupedBatched[0]!.id, 'q1', 'first batch q1 kept')
+assertEqual(dedupedBatched[18]!.id, 'q1-2', 'second batch q1 suffixed')
+assertEqual(dedupedBatched[26]!.id, 'q1-3', 'third batch q1 suffixed')
+
+// Collisions with pre-existing suffixed IDs and empty IDs.
+const mixed = ensureUniqueQuestionIds(
+  [makeBlank('q1'), makeBlank('q1-2'), makeBlank('q1'), makeBlank(''), makeBlank('  ')],
+  'q',
+)
+assertEqual(
+  mixed.map(q => q.id).join(','),
+  'q1,q1-2,q1-3,q4,q5',
+  'collision and empty ID handling',
+)
+
+// Idempotent when called repeatedly.
+assertEqual(
+  ensureUniqueQuestionIds(mixed, 'q').map(q => q.id).join(','),
+  mixed.map(q => q.id).join(','),
+  'dedupe idempotent',
+)
 
 console.log('dataCompat: normalisation ok')

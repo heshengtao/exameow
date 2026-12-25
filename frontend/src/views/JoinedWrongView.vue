@@ -56,7 +56,7 @@ const typeLabel = (t: string): string => {
     </div>
 
     <div v-else class="space-y-3 pb-8">
-      <div v-for="{ g, index } in wrongList" :key="g.question.id" class="card-outlined p-4 sm:p-5">
+      <div v-for="{ g, index } in wrongList" :key="`${g.question.id}-${index}`" class="card-outlined p-4 sm:p-5">
         <div class="flex items-start gap-2">
           <span
             class="inline-flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-bold shrink-0 mt-0.5"

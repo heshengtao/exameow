@@ -159,6 +159,26 @@ DOCUMENT CONTENT:
     )
 }
 
+fn ensure_unique_question_ids(questions: &mut [Question]) {
+    let mut seen = std::collections::HashSet::with_capacity(questions.len());
+    for (index, question) in questions.iter_mut().enumerate() {
+        let trimmed = question.id.trim();
+        let base_id = if trimmed.is_empty() {
+            format!("q{}", index + 1)
+        } else {
+            trimmed.to_string()
+        };
+        let mut unique_id = base_id.clone();
+        let mut suffix = 2usize;
+        while seen.contains(&unique_id) {
+            unique_id = format!("{base_id}-{suffix}");
+            suffix += 1;
+        }
+        seen.insert(unique_id.clone());
+        question.id = unique_id;
+    }
+}
+
 pub fn parse_questions(json_str: &str) -> Result<Vec<Question>, CoreError> {
     let cleaned = json_str
         .trim()
@@ -167,12 +187,14 @@ pub fn parse_questions(json_str: &str) -> Result<Vec<Question>, CoreError> {
         .trim_end_matches("```")
         .trim();
 
-    let questions: Vec<Question> = serde_json::from_str(cleaned)
+    let mut questions: Vec<Question> = serde_json::from_str(cleaned)
         .map_err(|e| CoreError::Exam(format!("JSON parse error: {e}")))?;
 
     if questions.is_empty() {
         return Err(CoreError::Exam("AI returned empty questions array".to_string()));
     }
+
+    ensure_unique_question_ids(&mut questions);
 
     Ok(questions)
 }
@@ -251,5 +273,18 @@ mod tests {
         let huge = "字".repeat(32_100);
         let p2 = build_user_prompt(&huge, &sample_params(None));
         assert!(p2.contains("middle omitted"));
+    }
+
+    #[test]
+    fn parse_questions_deduplicates_ids() {
+        let json = r#"[
+            {"id":"q1","type":"single_choice","stem":"S1","options":["A","B","C","D"],"answer":"A","analysis":""},
+            {"id":"q1-2","type":"single_choice","stem":"S2","options":["A","B","C","D"],"answer":"B","analysis":""},
+            {"id":"q1","type":"single_choice","stem":"S3","options":["A","B","C","D"],"answer":"C","analysis":""},
+            {"id":"","type":"fill_blank","stem":"S4","options":[],"answer":"X","analysis":""}
+        ]"#;
+        let qs = parse_questions(json).unwrap();
+        let ids: Vec<&str> = qs.iter().map(|q| q.id.as_str()).collect();
+        assert_eq!(ids, vec!["q1", "q1-2", "q1-3", "q4"]);
     }
 }

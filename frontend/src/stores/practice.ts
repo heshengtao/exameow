@@ -7,7 +7,7 @@ import { usePracticeHistoryStore } from '@/stores/practiceHistory'
 import { matchPracticeFilter, reconcileMockConfig } from '@/utils/practiceFilter'
 import { isMediaAvailable, putImage, pruneUnreferenced } from '@/utils/mediaStore'
 import { supportsLocalMedia } from '@/utils/capabilities'
-import { normalizeBanks, normalizeQuestion, normalizeSession } from '@/utils/dataCompat'
+import { ensureUniqueQuestionIds, normalizeBanks, normalizeQuestion, normalizeSession } from '@/utils/dataCompat'
 import { gradeTrueFalse } from '@/utils/trueFalseAnswer'
 import { matchesFillBlank } from '@/utils/fillBlankAnswer'
 
@@ -241,8 +241,11 @@ export const usePracticeStore = defineStore('practice', () => {
     // over MCP. Running the same normaliser the app uses on reload keeps the
     // in-memory copy canonical (e.g. 判断题 answers as 'True'/'False'), so
     // grading never has to re-interpret producer text.
-    const questions = bank.questions.map((question, index) =>
-      normalizeQuestion(question, `${bank.id}-q${index + 1}`),
+    const questions = ensureUniqueQuestionIds(
+      bank.questions.map((question, index) =>
+        normalizeQuestion(question, `${bank.id}-q${index + 1}`),
+      ),
+      `${bank.id}-q`,
     )
     banks.value.push({ ...bank, questions })
     saveBanks(banks.value)

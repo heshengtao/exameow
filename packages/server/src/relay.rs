@@ -171,6 +171,26 @@ struct StoredExam {
     suspended: i64,
 }
 
+fn deduplicate_question_ids(questions: &mut [Question]) {
+    let mut seen: HashSet<String> = HashSet::with_capacity(questions.len());
+    for (index, question) in questions.iter_mut().enumerate() {
+        let trimmed = question.id.trim();
+        let base_id = if trimmed.is_empty() {
+            format!("q{}", index + 1)
+        } else {
+            trimmed.to_string()
+        };
+        let mut unique_id = base_id.clone();
+        let mut suffix = 2usize;
+        while seen.contains(&unique_id) {
+            unique_id = format!("{base_id}-{suffix}");
+            suffix += 1;
+        }
+        seen.insert(unique_id.clone());
+        question.id = unique_id;
+    }
+}
+
 fn read_exam(conn: &Connection, code: &str) -> Result<Option<StoredExam>, Err> {
     let row = conn
         .query_row(
@@ -200,8 +220,9 @@ fn read_exam(conn: &Connection, code: &str) -> Result<Option<StoredExam>, Err> {
         let _ = conn.execute("DELETE FROM exam_media WHERE code = ?1", params![code]);
         return Ok(None);
     }
-    let questions: Vec<Question> = serde_json::from_str(&questions)
+    let mut questions: Vec<Question> = serde_json::from_str(&questions)
         .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
+    deduplicate_question_ids(&mut questions);
     Ok(Some(StoredExam {
         title,
         questions,
@@ -409,7 +430,8 @@ pub async fn publish_handler(
     }
 
     let title = req.title.filter(|t| !t.trim().is_empty()).ok_or(err(StatusCode::BAD_REQUEST, "title_required"))?;
-    let questions = req.questions.filter(|q| !q.is_empty() && q.len() <= MAX_QUESTIONS).ok_or(err(StatusCode::BAD_REQUEST, "invalid_questions"))?;
+    let mut questions = req.questions.filter(|q| !q.is_empty() && q.len() <= MAX_QUESTIONS).ok_or(err(StatusCode::BAD_REQUEST, "invalid_questions"))?;
+    deduplicate_question_ids(&mut questions);
     let (Some(start_at), Some(end_at), Some(duration_minutes)) = (req.start_at, req.end_at, req.duration_minutes) else {
         return Err(err(StatusCode::BAD_REQUEST, "invalid_window"));
     };
@@ -839,7 +861,45 @@ mod answer_matching_tests {
     //! `frontend/src/utils/fillBlankAnswer.ts` + `trueFalseAnswer.ts` and
     //! `workers/src/relay.ts`, so a question grades the same on every backend.
 
-    use super::{fill_blank_matches, is_true_answer};
+    use super::{deduplicate_question_ids, fill_blank_matches, is_true_answer};
+    use exameow_core::exam::{Question, QuestionType};
+
+    fn dummy_question(id: &str) -> Question {
+        Question {
+            id: id.to_string(),
+            qtype: QuestionType::FillBlank,
+            stem: "S".to_string(),
+            options: vec![],
+            answer: "A".to_string(),
+            analysis: String::new(),
+            ai_analysis: None,
+            score: None,
+            subject: None,
+            chapter: None,
+            difficulty: None,
+            media: None,
+        }
+    }
+
+    #[test]
+    fn deduplicate_question_ids_handles_duplicates_empty_and_collisions() {
+        let mut qs = vec![
+            dummy_question("q1"),
+            dummy_question("q1-2"),
+            dummy_question("q1"),
+            dummy_question(""),
+            dummy_question("  "),
+            dummy_question("q1"),
+        ];
+        deduplicate_question_ids(&mut qs);
+        let ids: Vec<String> = qs.iter().map(|q| q.id.clone()).collect();
+        assert_eq!(ids, vec!["q1", "q1-2", "q1-3", "q4", "q5", "q1-4"]);
+
+        // Idempotent when run a second time.
+        deduplicate_question_ids(&mut qs);
+        let ids_after: Vec<String> = qs.iter().map(|q| q.id.clone()).collect();
+        assert_eq!(ids_after, ids);
+    }
 
     #[test]
     fn true_false_canonical_values() {

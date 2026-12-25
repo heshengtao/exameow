@@ -233,6 +233,24 @@ export function normalizeQuestion(raw: unknown, fallbackId: string): Question {
   }
 }
 
+export function ensureUniqueQuestionIds<T extends { id?: string }>(
+  questions: T[],
+  fallbackPrefix = 'q',
+): T[] {
+  const seen = new Set<string>()
+  return questions.map((question, index) => {
+    const rawId = typeof question.id === 'string' ? question.id.trim() : ''
+    const baseId = rawId || `${fallbackPrefix}${index + 1}`
+    let uniqueId = baseId
+    let suffix = 2
+    while (seen.has(uniqueId)) {
+      uniqueId = `${baseId}-${suffix++}`
+    }
+    seen.add(uniqueId)
+    return uniqueId === question.id ? question : { ...question, id: uniqueId }
+  })
+}
+
 export function normalizeBank(raw: unknown, index = 0): QuestionBank {
   const source = isDict(raw) ? raw : {}
   const id = optionalString(source.id) ?? `legacy-bank-${index + 1}`
@@ -241,18 +259,13 @@ export function normalizeBank(raw: unknown, index = 0): QuestionBank {
     : isDict(source.questions)
       ? Object.values(source.questions)
       : []
-  const seenIds = new Set<string>()
 
-  const questions = rawQuestions.map((rawQuestion, questionIndex) => {
-    const question = normalizeQuestion(rawQuestion, `${id}-q${questionIndex + 1}`)
-    let uniqueId = question.id
-    let suffix = 2
-    while (seenIds.has(uniqueId)) {
-      uniqueId = `${question.id}-${suffix++}`
-    }
-    seenIds.add(uniqueId)
-    return uniqueId === question.id ? question : { ...question, id: uniqueId }
-  })
+  const questions = ensureUniqueQuestionIds(
+    rawQuestions.map((rawQuestion, questionIndex) =>
+      normalizeQuestion(rawQuestion, `${id}-q${questionIndex + 1}`),
+    ),
+    `${id}-q`,
+  )
 
   const sourceValue = asString(source.source)
   return {

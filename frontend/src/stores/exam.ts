@@ -9,7 +9,7 @@ import type { ParseProgressReport } from '@/utils/fileParser'
 import { isTauri, isCloudflare } from '@/utils/platform'
 import { tagQuestions } from '@/utils/questionMetadata'
 import { computeBatchSpecs, splitTextChunk } from '@/utils/chunking'
-import { normalizeQuestion } from '@/utils/dataCompat'
+import { ensureUniqueQuestionIds, normalizeQuestion } from '@/utils/dataCompat'
 
 const ALL_TYPES: QuestionType[] = [
   'single_choice' as QuestionType,
@@ -127,7 +127,10 @@ export const useExamStore = defineStore('exam', () => {
       if (cached) {
         const parsed = JSON.parse(cached)
         return Array.isArray(parsed)
-          ? parsed.map((question, index) => normalizeQuestion(question, `cached-${index + 1}`))
+          ? ensureUniqueQuestionIds(
+              parsed.map((question, index) => normalizeQuestion(question, `cached-${index + 1}`)),
+              'cached-',
+            )
           : []
       }
     } catch {}
@@ -429,7 +432,10 @@ export const useExamStore = defineStore('exam', () => {
         if (expected <= 0) return 0
         try {
           const qs = await callOnce(batch)
-          questions.value.push(...qs)
+          const normalizedQs = qs.map((question, index) =>
+            normalizeQuestion(question, `q${questions.value.length + index + 1}`),
+          )
+          questions.value = ensureUniqueQuestionIds([...questions.value, ...normalizedQs], 'q')
           return qs.length
         } catch (e: any) {
           if (e?.name === 'AbortError' || signal.aborted) throw e

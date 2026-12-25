@@ -7,6 +7,7 @@ import QuestionImages from '@/components/practice/QuestionImages.vue'
 import MarkdownText from '@/components/common/MarkdownText.vue'
 import { allMediaIds, mediaIds } from '@/utils/questionMedia'
 import { stripOptionLabel } from '@/utils/optionText'
+import { ensureUniqueQuestionIds } from '@/utils/dataCompat'
 import { useJoinedStore } from '@/stores/joined'
 import type { JoinedRecord } from '@/stores/joined'
 import ProgressBar from '@/components/practice/ProgressBar.vue'
@@ -175,6 +176,13 @@ function saveProgress() {
 
 watch(answers, saveProgress, { deep: true })
 
+function dedupeExamInfo(info: PublishedExamInfo): PublishedExamInfo {
+  return {
+    ...info,
+    questions: ensureUniqueQuestionIds(info.questions, 'q'),
+  }
+}
+
 function restore(): boolean {
   try {
     const raw = sessionStorage.getItem(storageKey())
@@ -185,7 +193,7 @@ function restore(): boolean {
       return false
     }
     if (studentName.value && saved.name !== studentName.value) return false
-    exam.value = saved.info
+    exam.value = dedupeExamInfo(saved.info)
     answers.value = saved.answers || {}
     startedAt.value = saved.startedAt || Date.now()
     studentName.value = saved.name
@@ -212,7 +220,7 @@ async function loadExam() {
   loading.value = true
   try {
     const info = await fetchExam(code)
-    exam.value = info
+    exam.value = dedupeExamInfo(info)
     startedAt.value = Date.now()
     saveProgress()
     beginTimer()
@@ -500,7 +508,7 @@ onUnmounted(() => {
       </div>
 
       <div class="space-y-3 mb-5">
-        <div v-for="(g, i) in result.graded" :key="g.question.id" class="card-outlined p-4">
+        <div v-for="(g, i) in result.graded" :key="`${g.question.id}-${i}`" class="card-outlined p-4">
           <div class="flex items-start gap-2 mb-2">
             <span
               class="inline-flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-bold shrink-0 mt-0.5"
@@ -544,7 +552,7 @@ onUnmounted(() => {
           <div class="grid grid-cols-6 sm:grid-cols-8 gap-2 mb-4">
             <button
               v-for="(q, i) in exam.questions"
-              :key="q.id"
+              :key="`${q.id}-${i}`"
               class="aspect-square rounded-xl text-xs font-bold transition-all"
               :style="[
                 (answers[q.id] || '').trim()

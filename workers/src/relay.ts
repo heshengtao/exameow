@@ -70,12 +70,30 @@ interface ResultRow {
   detail: string
 }
 
+export function ensureUniqueQuestionIds<T extends { id?: string }>(
+  questions: T[],
+  fallbackPrefix = 'q',
+): (T & { id: string })[] {
+  const seen = new Set<string>()
+  return questions.map((question, index) => {
+    const rawId = typeof question.id === 'string' ? question.id.trim() : ''
+    const baseId = rawId || `${fallbackPrefix}${index + 1}`
+    let uniqueId = baseId
+    let suffix = 2
+    while (seen.has(uniqueId)) {
+      uniqueId = `${baseId}-${suffix++}`
+    }
+    seen.add(uniqueId)
+    return { ...question, id: uniqueId }
+  })
+}
+
 export async function readExam(db: D1Database, code: string): Promise<StoredExam | null> {
   const row = await db.prepare('SELECT * FROM exams WHERE code = ?').bind(code).first<ExamRow>()
   if (!row) return null
   const exam: StoredExam = {
     title: row.title,
-    questions: JSON.parse(row.questions) as Question[],
+    questions: ensureUniqueQuestionIds(JSON.parse(row.questions) as Question[], 'q'),
     startAt: row.start_at,
     endAt: row.end_at,
     durationMinutes: row.duration_minutes,
@@ -139,23 +157,26 @@ export async function handlePublish(
   // Cloudflare has no media storage: strip image references (and any other
   // unexpected fields) so nothing image-related ever reaches D1.
   // Missing fields are filled with safe defaults for older clients.
-  const sanitizedQuestions = questions.map((q, index) => {
-    const type = typeof q.type === 'string' && QUESTION_TYPES.has(q.type) ? q.type : 'short_answer'
-    return {
-      id: typeof q.id === 'string' && q.id.trim() !== '' ? q.id : `q${index + 1}`,
-      type,
-      stem: typeof q.stem === 'string' ? q.stem : String(q.stem ?? ''),
-      options: Array.isArray(q.options) ? q.options.map((option) => String(option)) : [],
-      answer: typeof q.answer === 'string' ? q.answer : String(q.answer ?? ''),
-      analysis: typeof q.analysis === 'string' ? q.analysis : '',
-      ...(typeof q.score === 'number' && Number.isFinite(q.score) ? { score: q.score } : {}),
-      ...(typeof q.subject === 'string' && q.subject ? { subject: q.subject } : {}),
-      ...(typeof q.chapter === 'string' && q.chapter ? { chapter: q.chapter } : {}),
-      ...(q.difficulty === 'easy' || q.difficulty === 'medium' || q.difficulty === 'hard'
-        ? { difficulty: q.difficulty }
-        : {}),
-    }
-  })
+  const sanitizedQuestions = ensureUniqueQuestionIds(
+    questions.map((q, index) => {
+      const type = typeof q.type === 'string' && QUESTION_TYPES.has(q.type) ? q.type : 'short_answer'
+      return {
+        id: typeof q.id === 'string' && q.id.trim() !== '' ? q.id : `q${index + 1}`,
+        type,
+        stem: typeof q.stem === 'string' ? q.stem : String(q.stem ?? ''),
+        options: Array.isArray(q.options) ? q.options.map((option) => String(option)) : [],
+        answer: typeof q.answer === 'string' ? q.answer : String(q.answer ?? ''),
+        analysis: typeof q.analysis === 'string' ? q.analysis : '',
+        ...(typeof q.score === 'number' && Number.isFinite(q.score) ? { score: q.score } : {}),
+        ...(typeof q.subject === 'string' && q.subject ? { subject: q.subject } : {}),
+        ...(typeof q.chapter === 'string' && q.chapter ? { chapter: q.chapter } : {}),
+        ...(q.difficulty === 'easy' || q.difficulty === 'medium' || q.difficulty === 'hard'
+          ? { difficulty: q.difficulty }
+          : {}),
+      }
+    }),
+    'q',
+  )
   const payload = JSON.stringify(sanitizedQuestions)
   if (payload.length > MAX_EXAM_PAYLOAD_BYTES) {
     return json({ error: 'Payload too large' }, 400)

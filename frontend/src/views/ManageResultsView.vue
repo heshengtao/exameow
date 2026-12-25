@@ -146,7 +146,7 @@ function fmtDuration(sec: number): string {
               <tr v-if="expanded.has(i)" class="border-t" style="border-color: rgb(var(--md-outline-variant))">
                 <td colspan="5" class="p-3">
                   <div class="card-filled p-4 flex flex-col gap-3">
-                    <div v-for="(q, qi) in data.questions" :key="q.id" class="flex items-start gap-2">
+                    <div v-for="(q, qi) in data.questions" :key="`${q.id}-${qi}`" class="flex items-start gap-2">
                       <span
                         v-if="detailFor(r, q.id) === true"
                         class="font-bold"

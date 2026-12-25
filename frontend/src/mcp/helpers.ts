@@ -1,6 +1,6 @@
 import type { Question } from '@exameow/shared'
 import { McpToolError } from './registry'
-import { normalizeQuestion } from '@/utils/dataCompat'
+import { ensureUniqueQuestionIds, normalizeQuestion } from '@/utils/dataCompat'
 
 export function newId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
@@ -34,7 +34,10 @@ export function normalizeQuestions(input: unknown, prefix = 'mcp'): Question[] {
     throw new McpToolError('invalid_args', '`questions` must be an array')
   }
   const stamp = Date.now().toString(36)
-  return input.map((raw, index) => normalizeQuestion(raw, `${prefix}-${stamp}-${index}`))
+  return ensureUniqueQuestionIds(
+    input.map((raw, index) => normalizeQuestion(raw, `${prefix}-${stamp}-${index}`)),
+    `${prefix}-${stamp}-`,
+  )
 }
 
 /** Strips the answer so an agent can be quizzed without seeing the solution. */

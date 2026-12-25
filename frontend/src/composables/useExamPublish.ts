@@ -3,6 +3,7 @@ import { publishExam } from '@/api/relay'
 import { countQuestionImages, relaySupportsMedia } from '@/utils/capabilities'
 import { collectRelayImages } from '@/utils/relayMedia'
 import { usePublishedStore } from '@/stores/published'
+import { ensureUniqueQuestionIds } from '@/utils/dataCompat'
 
 export const EXAM_TYPE_ORDER: QuestionType[] = [
   QuestionType.SingleChoice,
@@ -75,18 +76,19 @@ export function useExamPublish() {
     const startAt = Number.isFinite(input.startAt) && input.startAt > 0 ? input.startAt : Date.now()
     const endAt = startAt + input.durationMinutes * 60_000
 
-    const imageCount = countQuestionImages(input.questions)
+    const questions = ensureUniqueQuestionIds(input.questions, 'q')
+    const imageCount = countQuestionImages(questions)
     if (imageCount > 0 && !relaySupportsMedia()) {
       throw new ExamPublishError(
         'media_unsupported',
         'Online exams on this platform do not support images',
       )
     }
-    const images = imageCount > 0 ? await collectRelayImages(input.questions) : undefined
+    const images = imageCount > 0 ? await collectRelayImages(questions) : undefined
 
     const response = await publishExam({
       title,
-      questions: input.questions,
+      questions,
       startAt,
       endAt,
       durationMinutes: input.durationMinutes,
