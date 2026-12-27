@@ -1104,7 +1104,8 @@ function handleBack() {
 
     <!-- Practice View -->
     <template v-if="isView('practice') && practiceStore.session && practiceStore.currentQuestion">
-      <div ref="swipeContainer" class="space-y-3 overflow-x-hidden touch-pan-y overscroll-contain cursor-grab select-none">
+      <!-- overflow-x: clip (not hidden) keeps this a non-scroll container so vertical page scrolling is never trapped; overscroll-contain must not be set here for the same reason -->
+      <div ref="swipeContainer" class="space-y-3 overflow-x-clip touch-pan-y cursor-grab select-none">
         <!-- Compact Progress + Collapsible Mode Toggle Bar -->
         <div
           class="rounded-2xl border px-2.5 py-2"
@@ -1198,7 +1199,7 @@ function handleBack() {
 
         <!-- Question Card -->
         <div
-          class="overflow-x-hidden"
+          class="overflow-x-clip"
           :style="{
             transform: `translateX(${slideOffset}px)`,
             transition: transitioning ? 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
