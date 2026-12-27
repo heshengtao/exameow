@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useExamStore } from '@/stores/exam'
 import { useI18nStore } from '@/stores/i18n'
 import { SUPPORTED_LOCALES } from '@/i18n/locales'
@@ -24,6 +25,40 @@ const difficultyOptions = [
   { title: 'diffHard', value: Difficulty.Hard },
 ]
 
+const languageTypeKeys: Record<string, string> = {
+  [QuestionType.SingleChoice]: 'genTypeAliasSingle',
+  [QuestionType.MultiChoice]: 'genTypeAliasMulti',
+  [QuestionType.TrueFalse]: 'genTypeAliasTrueFalse',
+  [QuestionType.FillBlank]: 'genTypeAliasFillBlank',
+  [QuestionType.ShortAnswer]: 'genTypeAliasShortAnswer',
+}
+
+function typeTitle(value: QuestionType): string {
+  if (store.mode === 'language') return languageTypeKeys[value] || 'typeSingle'
+  return typeOptions.find(o => o.value === value)?.title || 'typeSingle'
+}
+
+const directionOptions = computed(() => [
+  { value: 'mixed', label: i18n.t('genDirectionMixed') },
+  { value: 'recognition', label: i18n.t('genDirectionRecognition') },
+  { value: 'recall', label: i18n.t('genDirectionRecall') },
+])
+
+const targetLanguageOptions = computed(() => [
+  { value: '', label: i18n.t('genTargetAuto') },
+  { value: 'ja', label: '日本語' },
+  { value: 'en', label: 'English' },
+  { value: 'ko', label: '한국어' },
+  { value: 'zh', label: '中文' },
+  { value: 'es', label: 'Español' },
+  { value: 'fr', label: 'Français' },
+  { value: 'de', label: 'Deutsch' },
+  { value: 'ru', label: 'Русский' },
+  { value: 'ar', label: 'العربية' },
+  { value: 'it', label: 'Italiano' },
+  { value: 'pt', label: 'Português' },
+])
+
 function toggleType(type: QuestionType) {
   const idx = store.questionTypes.indexOf(type)
   if (idx >= 0) { store.questionTypes.splice(idx, 1); store.typeCounts[type] = 0 }
@@ -33,6 +68,15 @@ function toggleType(type: QuestionType) {
 
 <template>
   <div class="card-filled p-5 sm:p-6 shadow-sm border border-[rgb(var(--md-outline-variant)/0.3)]">
+    <template v-if="store.mode === 'wrong'">
+      <div class="rounded-2xl p-4 mb-5" style="background-color: rgb(var(--md-surface-container-low))">
+        <div class="text-title-sm font-semibold mb-1">{{ i18n.t('genWrongTypeHintTitle') }}</div>
+        <p class="text-body-sm m-0" style="color: rgb(var(--md-on-surface-variant))">{{ i18n.t('genWrongTypeHint') }}</p>
+        <div class="text-body-sm font-bold mt-2" style="color: rgb(var(--md-primary))">{{ i18n.t('genWrongSelected', { n: store.wrongSelectedItems.length }) }}</div>
+      </div>
+    </template>
+
+    <template v-else>
     <label class="text-label-md font-semibold tracking-wide block mb-3" style="color: rgb(var(--md-on-surface-variant))">{{ i18n.t('genQuestionTypes') }}</label>
 
     <!-- Filter Chips -->
@@ -44,7 +88,7 @@ function toggleType(type: QuestionType) {
         :class="{ 'chip-filter-active shadow-sm': store.questionTypes.includes(opt.value) }"
         @click="toggleType(opt.value)"
       >
-        <span>{{ i18n.t(opt.title as any) }}</span>
+        <span>{{ i18n.t(typeTitle(opt.value) as any) }}</span>
       </button>
     </div>
 
@@ -60,7 +104,7 @@ function toggleType(type: QuestionType) {
           class="inline-flex items-center px-3.5 h-8 rounded-full text-xs font-bold shadow-xs !cursor-default"
           :style="{ backgroundColor: 'rgb(var(--md-primary-container))', color: 'rgb(var(--md-on-primary-container))' }"
         >
-          {{ i18n.t(typeOptions.find(o => o.value === type)?.title as any) }}
+          {{ i18n.t(typeTitle(type) as any) }}
         </span>
         <span class="text-body-md font-medium flex-1" style="color: rgb(var(--md-on-surface-variant))">{{ i18n.t('genQuestions') }}</span>
         <input
@@ -78,6 +122,8 @@ function toggleType(type: QuestionType) {
         />
       </div>
     </TransitionGroup>
+
+    </template>
 
     <div class="divider my-5" />
 
@@ -111,6 +157,28 @@ function toggleType(type: QuestionType) {
           />
         </div>
       </div>
+
+      <template v-if="store.mode === 'language'">
+        <div class="relative">
+          <label class="text-label-md font-semibold tracking-wide block mb-2" style="color: rgb(var(--md-on-surface-variant))">{{ i18n.t('genLanguageDirection') }}</label>
+          <BaseSelect
+            :model-value="store.direction"
+            :options="directionOptions"
+            class="[&>button]:!rounded-xl"
+            @update:model-value="store.direction = $event"
+          />
+        </div>
+
+        <div class="relative">
+          <label class="text-label-md font-semibold tracking-wide block mb-2" style="color: rgb(var(--md-on-surface-variant))">{{ i18n.t('genLanguageTarget') }}</label>
+          <BaseSelect
+            :model-value="store.targetLanguage"
+            :options="targetLanguageOptions"
+            class="[&>button]:!rounded-xl"
+            @update:model-value="store.targetLanguage = $event"
+          />
+        </div>
+      </template>
 
       <div class="col-span-2">
         <label class="text-label-md font-semibold tracking-wide block mb-2" style="color: rgb(var(--md-on-surface-variant))">{{ i18n.t('genSubject') }}</label>

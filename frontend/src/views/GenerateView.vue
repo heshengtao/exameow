@@ -4,6 +4,8 @@ import { useExamStore } from '@/stores/exam'
 import { useConfigStore } from '@/stores/config'
 import { useI18nStore } from '@/stores/i18n'
 import FileUploader from '@/components/generate/FileUploader.vue'
+import LanguageInput from '@/components/generate/LanguageInput.vue'
+import WrongQuestionsInput from '@/components/generate/WrongQuestionsInput.vue'
 import ParamForm from '@/components/generate/ParamForm.vue'
 import QuestionTable from '@/components/preview/QuestionTable.vue'
 import { saveWordDocuments } from '@/composables/useBankExport'
@@ -37,9 +39,23 @@ const baseFileName = computed(() => examStore.sourceFileName || 'exameow_questio
 // 试卷标题:去掉源文件扩展名,用作 Word 文档标题与文件名前缀
 const paperTitle = computed(() => baseFileName.value.replace(/\.[^.\\/]+$/, '') || 'exameow_paper')
 
-const canGenerate = computed(() =>
-  fileInputsRef.value.length > 0 && examStore.questionTypes.length > 0 && examStore.totalCount > 0 && configStore.configured && !examStore.generating,
-)
+const modeOptions = [
+  { value: 'document' as const, title: 'genModeDocument' },
+  { value: 'language' as const, title: 'genModeLanguage' },
+  { value: 'wrong' as const, title: 'genModeWrong' },
+]
+
+const hasInput = computed(() => {
+  if (examStore.mode === 'wrong') return examStore.wrongSelectedItems.length > 0
+  if (examStore.mode === 'language') return examStore.languageItems.length > 0
+  return fileInputsRef.value.length > 0
+})
+
+const canGenerate = computed(() => {
+  if (!hasInput.value || !configStore.configured || examStore.generating) return false
+  if (examStore.mode === 'wrong') return true
+  return examStore.questionTypes.length > 0 && examStore.totalCount > 0
+})
 
 const progressPercent = computed(() => {
   const p = examStore.progress
@@ -88,6 +104,12 @@ async function copyFailureDetails() {
 }
 
 async function handleGenerate() {
+  if (examStore.mode !== 'document') {
+    try {
+      await examStore.generate([])
+    } catch (_e) {}
+    return
+  }
   const inputs = getFileInputs()
   if (inputs.length === 0) return
   try {
@@ -181,10 +203,27 @@ async function handleShare() {
       <button class="btn-tonal text-sm" @click="showJoin = true">{{ i18n.t('pubJoin') }}</button>
     </div>
 
+    <!-- Mode selector -->
+    <div class="mb-4 flex flex-wrap items-center gap-2">
+      <span class="text-label-md font-semibold mr-1" style="color: rgb(var(--md-on-surface-variant))">{{ i18n.t('genModeLabel') }}</span>
+      <button
+        v-for="opt in modeOptions"
+        :key="opt.value"
+        class="chip-filter !rounded-full !h-9 !px-4 text-xs font-semibold transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-95 cursor-pointer disabled:opacity-50"
+        :class="{ 'chip-filter-active shadow-sm': examStore.mode === opt.value }"
+        :disabled="examStore.generating"
+        @click="examStore.setMode(opt.value)"
+      >
+        <span>{{ i18n.t(opt.title as any) }}</span>
+      </button>
+    </div>
+
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 mb-6">
-      <!-- File Upload Card -->
+      <!-- Input Card -->
       <div class="card-outlined min-h-[180px] sm:min-h-[240px] flex items-center justify-center p-3 sm:p-4">
-        <FileUploader :is-tauri="isTauri" />
+        <FileUploader v-if="examStore.mode === 'document'" :is-tauri="isTauri" />
+        <LanguageInput v-else-if="examStore.mode === 'language'" :is-tauri="isTauri" />
+        <WrongQuestionsInput v-else />
       </div>
       <ParamForm />
     </div>

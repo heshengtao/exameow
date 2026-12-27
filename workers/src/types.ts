@@ -40,6 +40,18 @@ export interface ExamParams {
   source_name?: string
   custom_prompt?: string
   max_tokens?: number
+  /** 出题模式：缺省 document（文档出题）；language = 学语言（兼容旧值 wordlist）；wrong = 错题重练 */
+  mode?: 'document' | 'language' | 'wordlist' | 'wrong'
+  /** 学语言模式的学习条目（单词/短语/句子/语法点/短文片段） */
+  items?: string[]
+  /** @deprecated 旧字段名，等价于 items */
+  word_list?: string[]
+  /** 学语言模式的出题方向：recognition 认（外→中）/ recall 用（中→外）/ mixed 混合 */
+  direction?: 'recognition' | 'recall' | 'mixed'
+  /** 学语言模式的目标语言（BCP-47 前缀或名称，缺省自动识别） */
+  target_language?: string
+  /** 错题重练模式：原错题序列化文本（题干/选项/答案/解析/题型） */
+  wrong_questions?: string[]
 }
 
 export interface AIRequestOptions {

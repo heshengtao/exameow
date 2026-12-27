@@ -4,12 +4,18 @@ import type { ExamParams, Question, QuestionType, Difficulty } from '@exameow/sh
 import { api } from '@/api'
 import { useConfigStore } from './config'
 import { usePracticeStore } from './practice'
+import { useWrongQuestionsStore } from './wrongQuestions'
 import { useI18nStore } from './i18n'
 import type { ParseProgressReport } from '@/utils/fileParser'
 import { isTauri, isCloudflare } from '@/utils/platform'
 import { tagQuestions } from '@/utils/questionMetadata'
-import { computeBatchSpecs, splitTextChunk } from '@/utils/chunking'
+import { computeBatchSpecs, splitTextChunk, MAX_Q_PER_CHUNK } from '@/utils/chunking'
+import { parseItems, MAX_LANGUAGE_ITEMS } from '@/utils/languageItems'
+import { collectWrongCandidates, serializeWrongQuestion, wrongBlockType, MAX_WRONG_ITEMS } from '@/utils/wrongItems'
+import type { WrongCandidate } from '@/utils/wrongItems'
 import { ensureUniqueQuestionIds, normalizeQuestion } from '@/utils/dataCompat'
+
+export type GenerationMode = 'document' | 'language' | 'wrong'
 
 const ALL_TYPES: QuestionType[] = [
   'single_choice' as QuestionType,
@@ -59,6 +65,26 @@ export const useExamStore = defineStore('exam', () => {
   const generating = ref(false)
   const error = ref<string | null>(null)
   const extraPrompt = ref('')
+  const mode = ref<GenerationMode>('document')
+  const languageText = ref('')
+  const languageImporting = ref(false)
+  const direction = ref<'mixed' | 'recognition' | 'recall'>('mixed')
+  const targetLanguage = ref('')
+  const languageItems = computed(() => parseItems(languageText.value).slice(0, MAX_LANGUAGE_ITEMS))
+  const wrongQuestionsStore = useWrongQuestionsStore()
+  const practiceStore = usePracticeStore()
+  const wrongSelectedKeys = ref<string[]>([])
+  const wrongCandidates = computed<WrongCandidate[]>(() =>
+    collectWrongCandidates(wrongQuestionsStore.data, practiceStore.banks),
+  )
+  const wrongSelectedItems = computed<WrongCandidate[]>(() => {
+    const byKey = new Map(wrongCandidates.value.map(c => [c.key, c]))
+    return wrongSelectedKeys.value
+      .map(key => byKey.get(key))
+      .filter((c): c is WrongCandidate => c !== undefined)
+      .slice(0, MAX_WRONG_ITEMS)
+  })
+  let docModeSnapshot: { types: QuestionType[]; counts: Record<string, number>; difficulty: Difficulty } | null = null
   const summary = ref<{ requested: number; generated: number; skipped: number } | null>(null)
   const failureDetails = ref<GenerationFailure[]>([])
   const lastFailure = ref('')
@@ -69,12 +95,57 @@ export const useExamStore = defineStore('exam', () => {
     Object.values(typeCounts).reduce((s, c) => s + c, 0),
   )
 
+  /** 切换出题模式；学语言模式自动套用推荐题型与难度，切回通用模式时恢复原选择 */
+  function setMode(next: GenerationMode) {
+    if (next === mode.value) return
+    if (mode.value === 'document') {
+      docModeSnapshot = {
+        types: [...questionTypes.value],
+        counts: { ...typeCounts },
+        difficulty: difficulty.value,
+      }
+    }
+    mode.value = next
+    if (next === 'language') {
+      questionTypes.value = ['single_choice', 'fill_blank', 'short_answer'] as QuestionType[]
+      for (const t of ALL_TYPES) typeCounts[t] = 0
+      typeCounts.single_choice = 5
+      typeCounts.fill_blank = 5
+      typeCounts.short_answer = 5
+      difficulty.value = 'easy' as Difficulty
+    } else if (next === 'wrong') {
+      if (wrongSelectedKeys.value.length === 0) selectAllWrong()
+    } else if (docModeSnapshot) {
+      questionTypes.value = [...docModeSnapshot.types]
+      for (const t of ALL_TYPES) typeCounts[t] = docModeSnapshot.counts[t] || 0
+      difficulty.value = docModeSnapshot.difficulty
+      docModeSnapshot = null
+    }
+  }
+
+  function toggleWrongSelection(key: string) {
+    const idx = wrongSelectedKeys.value.indexOf(key)
+    if (idx >= 0) {
+      wrongSelectedKeys.value.splice(idx, 1)
+    } else if (wrongSelectedKeys.value.length < MAX_WRONG_ITEMS) {
+      wrongSelectedKeys.value.push(key)
+    }
+  }
+
+  function selectAllWrong() {
+    wrongSelectedKeys.value = wrongCandidates.value.slice(0, MAX_WRONG_ITEMS).map(c => c.key)
+  }
+
+  function clearWrongSelection() {
+    wrongSelectedKeys.value = []
+  }
+
   function getParams(): ExamParams {
     const tc: Record<string, number> = {}
     for (const t of questionTypes.value) {
       tc[t] = typeCounts[t] || 0
     }
-    return {
+    const params: ExamParams = {
       question_types: questionTypes.value,
       count: totalCount.value || 1,
       type_counts: Object.keys(tc).length > 0 ? tc : undefined,
@@ -83,11 +154,122 @@ export const useExamStore = defineStore('exam', () => {
       topic_filter: topicFilter.value || undefined,
       auto_chapter: autoChapter.value,
     }
+    if (mode.value === 'language') {
+      params.mode = 'language'
+      params.items = languageItems.value
+      params.direction = direction.value
+      if (targetLanguage.value) params.target_language = targetLanguage.value
+    } else if (mode.value === 'wrong') {
+      const counts: Record<string, number> = {}
+      const types = new Set<QuestionType>()
+      const blocks = wrongSelectedItems.value.map(item => {
+        counts[item.question.type] = (counts[item.question.type] || 0) + 1
+        types.add(item.question.type)
+        return serializeWrongQuestion(item.question, {
+          wrongCount: item.wrongCount,
+          bankName: item.bankName,
+        })
+      })
+      params.mode = 'wrong'
+      params.wrong_questions = blocks
+      params.question_types = [...types]
+      params.type_counts = counts
+      params.count = blocks.length
+    }
+    return params
   }
 
   type ProgressPhase = 'parsing' | 'generating' | 'complete' | 'cancelled'
 
+  /**
+   * 学语言模式分批：每批最多 MAX_Q_PER_CHUNK 道题，条目按字符数均衡分到各批，
+   * 保证每批的提示词只带本批的条目，题量与题型分布总和不变。
+   */
+  function buildLanguageBatches(baseParams: ExamParams): ExamParams[] {
+    const items = baseParams.items || []
+    const entries = Object.entries(baseParams.type_counts || {}).filter(([, c]) => c > 0)
+    const totalQ = entries.reduce((sum, [, c]) => sum + c, 0)
+    if (totalQ <= 0 || items.length === 0) return [{ ...baseParams }]
+
+    const requestedBatches = Math.max(1, Math.min(Math.ceil(totalQ / MAX_Q_PER_CHUNK), items.length))
+    const totalChars = items.reduce((sum, item) => sum + item.length, 0)
+    const targetChars = Math.max(1, Math.ceil(totalChars / requestedBatches))
+    const rawGroups: string[][] = Array.from({ length: requestedBatches }, () => [])
+    let gi = 0
+    let acc = 0
+    for (const item of items) {
+      if (gi < requestedBatches - 1 && acc >= targetChars && rawGroups[gi]!.length > 0) {
+        gi++
+        acc = 0
+      }
+      rawGroups[gi]!.push(item)
+      acc += item.length
+    }
+    const groups = rawGroups.filter((group) => group.length > 0)
+    const batchCount = groups.length
+
+    const counts: Record<string, number>[] = Array.from({ length: batchCount }, () => ({}))
+    let cursor = 0
+    for (const [type, count] of entries) {
+      for (let k = 0; k < count; k++) {
+        const g = cursor % batchCount
+        counts[g]![type] = (counts[g]![type] || 0) + 1
+        cursor++
+      }
+    }
+
+    return groups.map((words, i) => {
+      const tc = counts[i]!
+      return {
+        ...baseParams,
+        items: words,
+        text: words.join('\n'),
+        type_counts: tc,
+        count: Object.values(tc).reduce((a, b) => a + b, 0),
+        batch_index: i + 1,
+        batch_total: batchCount,
+      }
+    })
+  }
+
+  /**
+   * 错题重练分批：每批最多 MAX_Q_PER_CHUNK 道原错题，题型与数量按原题精确还原，
+   * 确保「每道原错题生成恰好一道同题型变式」在每批提示词中都成立。
+   */
+  function buildWrongBatches(baseParams: ExamParams): ExamParams[] {
+    const blocks = baseParams.wrong_questions || []
+    if (blocks.length === 0) return [{ ...baseParams }]
+    const chunks: string[][] = []
+    for (let i = 0; i < blocks.length; i += MAX_Q_PER_CHUNK) {
+      chunks.push(blocks.slice(i, i + MAX_Q_PER_CHUNK))
+    }
+    const batchCount = chunks.length
+    return chunks.map((group, i) => {
+      const tc: Record<string, number> = {}
+      for (const block of group) {
+        const type = wrongBlockType(block)
+        if (type) tc[type] = (tc[type] || 0) + 1
+      }
+      return {
+        ...baseParams,
+        wrong_questions: group,
+        text: group.join('\n\n'),
+        type_counts: tc,
+        question_types: Object.keys(tc) as QuestionType[],
+        count: group.length,
+        batch_index: i + 1,
+        batch_total: batchCount,
+      }
+    })
+  }
+
   function buildBatches(baseParams: ExamParams): ExamParams[] {
+    if (baseParams.mode === 'wrong' && baseParams.wrong_questions?.length) {
+      return buildWrongBatches(baseParams)
+    }
+    if (baseParams.mode === 'language' && baseParams.items?.length) {
+      return buildLanguageBatches(baseParams)
+    }
     const typeEntries = Object.entries(baseParams.type_counts || {}).filter(([, c]) => c > 0)
     const specs = computeBatchSpecs(
       baseParams.text || '',
@@ -338,16 +520,42 @@ export const useExamStore = defineStore('exam', () => {
     return fullText
   }
 
+  /** 学语言模式：解析上传的文件（任意已支持格式），按行拆成条目并合并进条目文本框 */
+  async function importLanguageFiles(inputs: (string | File)[]): Promise<number> {
+    const i18n = useI18nStore()
+    if (inputs.length === 0) return 0
+    languageImporting.value = true
+    try {
+      const text = await parseInputs(inputs, isTauri(), i18n, () => {}, undefined)
+      const incoming = parseItems(text)
+      if (incoming.length === 0) return 0
+      const existing = parseItems(languageText.value)
+      const seen = new Set(existing)
+      const merged = [...existing]
+      for (const item of incoming) {
+        if (seen.has(item)) continue
+        seen.add(item)
+        merged.push(item)
+      }
+      languageText.value = merged.slice(0, MAX_LANGUAGE_ITEMS).join('\n')
+      return incoming.length
+    } finally {
+      languageImporting.value = false
+    }
+  }
+
   async function generate(inputs: (string | File)[]) {
     const configStore = useConfigStore()
     const i18n = useI18nStore()
+    const language = mode.value === 'language'
+    const wrong = mode.value === 'wrong'
     generating.value = true
     progress.value = { current: 0, total: 0, message: i18n.t('genProgressParsing'), phase: 'parsing' }
     questions.value = []
     summary.value = null
     failureDetails.value = []
     lastFailure.value = ''
-    sourceFileName.value = extractFileName(inputs)
+    sourceFileName.value = language || wrong ? '' : extractFileName(inputs)
     abortController = new AbortController()
     const signal = abortController.signal
 
@@ -360,23 +568,61 @@ export const useExamStore = defineStore('exam', () => {
       baseParams.custom_prompt = extraPrompt.value?.trim() || undefined
       if (typeof config.max_tokens === 'number') baseParams.max_tokens = config.max_tokens
 
-      // Parse all files and concatenate text
-      let fullText = await parseInputs(
-        inputs,
-        isTauri(),
-        i18n,
-        (p) => {
-          const message = p.total > 0
-            ? i18n.t('genProgressParsingPdfPage', {
-                current: p.current,
-                total: p.total,
-                images: p.images,
-              })
-            : i18n.t('genProgressParsing')
-          progress.value = { current: p.current, total: p.total, phase: 'parsing', message }
-        },
-        signal,
-      )
+      let fullText = ''
+      let fileRef: string | File
+
+      if (wrong) {
+        const items = wrongSelectedItems.value.slice(0, MAX_WRONG_ITEMS)
+        if (items.length === 0) {
+          throw new Error(i18n.t('genWrongEmptyError'))
+        }
+        const blocks = items.map(item =>
+          serializeWrongQuestion(item.question, {
+            wrongCount: item.wrongCount,
+            bankName: item.bankName,
+          }),
+        )
+        fullText = blocks.join('\n\n')
+        baseParams.mode = 'wrong'
+        baseParams.wrong_questions = blocks
+        sourceFileName.value = i18n.t('genWrongSourceName', { n: items.length })
+        fileRef = new File([fullText], 'wrong.txt', { type: 'text/plain' })
+      } else if (language) {
+        const items = parseItems(languageText.value).slice(0, MAX_LANGUAGE_ITEMS)
+        if (items.length === 0) {
+          throw new Error(i18n.t('genLanguageEmpty'))
+        }
+        fullText = items.join('\n')
+        baseParams.mode = 'language'
+        baseParams.items = items
+        sourceFileName.value = i18n.t('genLanguageSourceName', { n: items.length })
+        fileRef = new File([fullText], 'items.txt', { type: 'text/plain' })
+      } else {
+        // Parse all files and concatenate text
+        fullText = await parseInputs(
+          inputs,
+          isTauri(),
+          i18n,
+          (p) => {
+            const message = p.total > 0
+              ? i18n.t('genProgressParsingPdfPage', {
+                  current: p.current,
+                  total: p.total,
+                  images: p.images,
+                })
+              : i18n.t('genProgressParsing')
+            progress.value = { current: p.current, total: p.total, phase: 'parsing', message }
+          },
+          signal,
+        )
+        const firstInput = inputs[0]!
+        if (import.meta.env.DEV) {
+          console.log('[Exameow] fileRef debug:', { isTauri: isTauri(), firstInputType: typeof firstInput, firstInputVal: firstInput })
+        }
+        fileRef = isTauri()
+          ? (typeof firstInput === 'string' ? firstInput : (firstInput as File).name || 'file')
+          : (firstInput as File)
+      }
 
       baseParams.text = fullText
       baseParams.source_name = sourceFileName.value
@@ -384,13 +630,6 @@ export const useExamStore = defineStore('exam', () => {
         throw new Error(i18n.t('genErrorNoText'))
       }
       const batches = buildBatches(baseParams)
-      const firstInput = inputs[0]!
-      if (import.meta.env.DEV) {
-        console.log('[Exameow] fileRef debug:', { isTauri: isTauri(), firstInputType: typeof firstInput, firstInputVal: firstInput })
-      }
-      const fileRef = isTauri()
-        ? (typeof firstInput === 'string' ? firstInput : (firstInput as File).name || 'file')
-        : (firstInput as File)
 
       progress.value = { current: 0, total: batches.length, phase: 'generating', message: i18n.t('genProgressGeneratingBatch', { current: 1, total: batches.length }) }
 
@@ -439,6 +678,11 @@ export const useExamStore = defineStore('exam', () => {
           return qs.length
         } catch (e: any) {
           if (e?.name === 'AbortError' || signal.aborted) throw e
+          // 错题重练按「一道原题 → 一道变式」严格对应，不能再把文本切半重试
+          if (batch.mode === 'wrong') {
+            recordFailure(batch, e)
+            return 0
+          }
           const textLen = batch.text?.length ?? 0
           if (expected === 1 && textLen >= 1500 && depth < 3) {
             const [textA, textB] = splitTextChunk(batch.text!)
@@ -511,7 +755,6 @@ export const useExamStore = defineStore('exam', () => {
       progress.value = { current: batches.length, total: batches.length, phase: 'complete', message: i18n.t('genProgressComplete') }
       saveCachedQuestions()
 
-      const practiceStore = usePracticeStore()
       practiceStore.saveGeneratedAsBank(questions.value, sourceFileName.value)
     } catch (e: any) {
       if (e?.name === 'AbortError' || signal.aborted) {
@@ -537,6 +780,7 @@ export const useExamStore = defineStore('exam', () => {
     sourceFileName.value = ''
     subject.value = ''
     extraPrompt.value = ''
+    if (mode.value === 'language') languageText.value = ''
     summary.value = null
     failureDetails.value = []
     lastFailure.value = ''
@@ -548,5 +792,7 @@ export const useExamStore = defineStore('exam', () => {
     difficulty, language, topicFilter, autoChapter, subject, questions, generating, generated,
     sourceFileName, error, progress, getParams, generate, cancelGeneration, reset,
     extraPrompt, summary, failureDetails, lastFailure,
+    mode, setMode, languageText, languageItems, languageImporting, importLanguageFiles, direction, targetLanguage,
+    wrongCandidates, wrongSelectedKeys, wrongSelectedItems, toggleWrongSelection, selectAllWrong, clearWrongSelection,
   }
 })

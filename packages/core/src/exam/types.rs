@@ -140,6 +140,47 @@ pub struct ExamParams {
     pub custom_prompt: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_tokens: Option<u32>,
+    /// 出题模式：None / "document" = 文档出题；"language"（兼容旧值 "wordlist"）= 学语言；"wrong" = 错题重练
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<String>,
+    /// 学语言模式的学习条目（单词/短语/句子/语法点/短文片段）
+    #[serde(
+        default,
+        alias = "word_list",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub items: Option<Vec<String>>,
+    /// 学语言模式出题方向：recognition / recall / mixed
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub direction: Option<String>,
+    /// 学语言模式目标语言（BCP-47 前缀或名称，缺省自动识别）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_language: Option<String>,
+    /// 错题重练模式：原错题序列化文本（题干/选项/答案/解析/题型）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wrong_questions: Option<Vec<String>>,
+}
+
+impl ExamParams {
+    /// 是否处于学语言模式（兼容旧的 "wordlist" 取值）
+    pub fn is_language_mode(&self) -> bool {
+        matches!(self.mode.as_deref(), Some("language") | Some("wordlist"))
+            && self
+                .items
+                .as_deref()
+                .map(|items| !items.is_empty())
+                .unwrap_or(false)
+    }
+
+    /// 是否处于错题重练模式
+    pub fn is_wrong_mode(&self) -> bool {
+        self.mode.as_deref() == Some("wrong")
+            && self
+                .wrong_questions
+                .as_deref()
+                .map(|items| !items.is_empty())
+                .unwrap_or(false)
+    }
 }
 
 fn default_media_target() -> String {
