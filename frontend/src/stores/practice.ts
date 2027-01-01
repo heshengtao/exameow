@@ -10,8 +10,8 @@ import { supportsLocalMedia } from '@/utils/capabilities'
 import { ensureUniqueQuestionIds, normalizeBanks, normalizeQuestion, normalizeSession } from '@/utils/dataCompat'
 import { gradeTrueFalse } from '@/utils/trueFalseAnswer'
 import { matchesFillBlank } from '@/utils/fillBlankAnswer'
+import { initialBanks, persistBanks } from '@/utils/bankStorage'
 
-const STORAGE_KEY = 'exameow-banks'
 const SESSION_KEY = 'exameow-practice-session'
 const PROGRESS_KEY = 'exameow-practice-progress'
 
@@ -69,18 +69,11 @@ function originalQuestionId(id: string): string {
 }
 
 function loadBanks(): QuestionBank[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? normalizeBanks(JSON.parse(raw)) : []
-  } catch {
-    return []
-  }
+  return normalizeBanks(initialBanks())
 }
 
 function saveBanks(banks: QuestionBank[]) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(banks))
-  } catch {}
+  persistBanks(banks)
 }
 
 function loadSession(): PracticeSession | null {
